@@ -1,0 +1,16 @@
+<?xml version="1.0" standalone="yes"?>
+<rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
+    <channel>
+        <title>HomeSoundsSync</title>
+        <item>
+            <title>0.2.0</title>
+            <pubDate>Thu, 06 Aug 2026 01:39:37 +0900</pubDate>
+            <link>https://github.com/techjuicelab/homesounds-sync</link>
+            <sparkle:version>2</sparkle:version>
+            <sparkle:shortVersionString>0.2.0</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+            <enclosure url="https://github.com/techjuicelab/homesounds-sync/releases/download/v0.2.0/HomeSoundsSync-0.2.0.zip" length="3578144" type="application/octet-stream" sparkle:edSignature="kJ6+RPtCWUI9eZdhE6xj/nPoCdVL4sGx1CbfZgotBOr1i8cH1srZbzfP6XZbcpaABWavtP2xeBW/Yq4vD2b0Cw=="/>
+        </item>
+    </channel>
+</rss>
