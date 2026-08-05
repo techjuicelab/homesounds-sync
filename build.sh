@@ -160,5 +160,37 @@ fi
 codesign --force --sign "$SIGN_IDENTITY" "${CODESIGN_OPTS[@]}" \
   ${ENTITLEMENTS:+--entitlements "$ENTITLEMENTS"} "$APP"
 
-echo "✅ 완료: $APP   (실행: open ./$APP)"
+# /Applications 에 설치하고 LaunchServices 에 등록한다. 관리자 계정이면 sudo 가
+# 필요 없고, 잠긴 관리형 Mac 은 ~/Applications 로 물러난다. 위치 지정:
+#   HOMESOUNDS_INSTALL_DIR=~/Applications ./build.sh
+INSTALL_DIR="${HOMESOUNDS_INSTALL_DIR:-}"
+if [ -z "$INSTALL_DIR" ]; then
+  if [ -w /Applications ]; then
+    INSTALL_DIR=/Applications
+  else
+    INSTALL_DIR="$HOME/Applications"
+  fi
+fi
+INSTALL_DIR="${INSTALL_DIR%/}"
+INSTALLED="$INSTALL_DIR/$APP"
+
+mkdir -p "$INSTALL_DIR"
+rm -rf "$INSTALLED"
+ditto "$APP" "$INSTALLED"
+LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+[ -x "$LSREGISTER" ] && "$LSREGISTER" -f "$INSTALLED" || true
+
+# 같은 번들 ID 의 사본이 두 곳에 있으면 open -a 와 TCC 신원이 모호해진다.
+# 빌드 트리 사본과 다른 Applications 위치의 이전 설치본을 정리한다.
+[ -x "$LSREGISTER" ] && "$LSREGISTER" -f -u "$PWD/$APP" || true
+rm -rf "$APP"
+for other in /Applications "$HOME/Applications"; do
+  [ "$other" = "$INSTALL_DIR" ] && continue
+  [ -e "$other/$APP" ] || continue
+  [ -x "$LSREGISTER" ] && "$LSREGISTER" -f -u "$other/$APP" || true
+  rm -rf "$other/$APP"
+  echo "   정리: 이전 설치본 제거 — $other/$APP"
+done
+
+echo "✅ 완료: $INSTALLED   (실행: open -a HomeSoundsSync)"
 echo "   업데이트 피드: Info.plist 의 SUFeedURL (appcast.xml). 배포는 RELEASE.md 참고."
