@@ -1,10 +1,24 @@
 import AppKit
 import CoreAudio
 
+// Sparkle is embedded by build.sh. Guarded so a build without it — no network,
+// checksum mismatch — still compiles and simply ships without update checking.
+#if canImport(Sparkle)
+import Sparkle
+#endif
+
 final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     private let engine = SyncEngine()
     private let devices = AudioDevices()
+
+    #if canImport(Sparkle)
+    // Owned by the app delegate, which lives as long as the process: Sparkle
+    // schedules its background checks off this controller, so letting it go
+    // silently stops automatic updates.
+    private let updaterController = SPUStandardUpdaterController(
+        startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
+    #endif
 
     private var window: NSWindow!
     private var statusLabel: NSTextField!
@@ -14,6 +28,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var languageLabel: NSTextField?
     private var languagePopup: NSPopUpButton?
     private var refreshButton: NSButton?
+    private var updateButton: NSButton?
     private var helpTextView: NSTextView?
 
     // Dynamic speaker lists (scrollable; one row per discovered device).
@@ -605,25 +620,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     private func makeHelpWindow() -> NSWindow {
-        let frame = NSRect(x: 0, y: 0, width: 520, height: 560)
+        // The header row is laid out at fixed x, so the minimum width has to
+        // hold all of it — the window is resized for reading the guide, not to
+        // squeeze the controls.
+        let frame = NSRect(x: 0, y: 0, width: 560, height: 560)
         let w = NSWindow(contentRect: frame,
                          styleMask: [.titled, .closable, .resizable],
                          backing: .buffered, defer: false)
         w.title = language.text.settingsTitle
         w.isReleasedWhenClosed = false
-        w.minSize = NSSize(width: 420, height: 320)
+        w.minSize = NSSize(width: frame.width, height: 320)
 
         let root = NSView(frame: frame)
         root.autoresizingMask = [.width, .height]
 
         let label = NSTextField(labelWithString: language.text.languageLabel)
-        label.frame = NSRect(x: 18, y: frame.height - 42, width: 92, height: 20)
+        label.frame = NSRect(x: 18, y: frame.height - 42, width: 80, height: 20)
         label.font = .systemFont(ofSize: 13, weight: .medium)
         label.autoresizingMask = [.minYMargin]
         root.addSubview(label)
         languageLabel = label
 
-        let popup = NSPopUpButton(frame: NSRect(x: 110, y: frame.height - 47, width: 140, height: 28),
+        let popup = NSPopUpButton(frame: NSRect(x: 104, y: frame.height - 47, width: 124, height: 28),
                                   pullsDown: false)
         for option in AppLanguage.allCases {
             popup.addItem(withTitle: option.displayName)
@@ -638,10 +656,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let refresh = NSButton(title: language.text.refreshDevices,
                                target: self, action: #selector(refreshDevices(_:)))
         refresh.bezelStyle = .rounded
-        refresh.frame = NSRect(x: 266, y: frame.height - 47, width: 150, height: 28)
+        refresh.frame = NSRect(x: 236, y: frame.height - 47, width: 148, height: 28)
         refresh.autoresizingMask = [.minYMargin]
         root.addSubview(refresh)
         refreshButton = refresh
+
+        // Manual update check. Sparkle also checks on its own schedule
+        // (SUScheduledCheckInterval); this is the "right now" affordance. Only
+        // offered when the framework is actually linked in.
+        #if canImport(Sparkle)
+        let update = NSButton(title: language.text.checkForUpdates,
+                              target: self, action: #selector(checkForUpdates(_:)))
+        update.bezelStyle = .rounded
+        update.frame = NSRect(x: 392, y: frame.height - 47, width: 152, height: 28)
+        update.autoresizingMask = [.minYMargin]
+        root.addSubview(update)
+        updateButton = update
+        #endif
 
         let divider = NSBox(frame: NSRect(x: 0, y: frame.height - 58, width: frame.width, height: 1))
         divider.boxType = .separator
@@ -687,6 +718,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
     }
 
+    #if canImport(Sparkle)
+    @objc private func checkForUpdates(_ sender: Any?) {
+        // Sparkle's progress and release-notes windows belong to the updater,
+        // not to us, so bring the app forward or they can open behind.
+        NSApp.activate(ignoringOtherApps: true)
+        updaterController.checkForUpdates(sender)
+    }
+    #endif
+
     @objc private func languageChanged(_ sender: NSPopUpButton) {
         guard let rawValue = sender.selectedItem?.representedObject as? String,
               let selected = AppLanguage(rawValue: rawValue),
@@ -699,6 +739,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let t = language.text
         helpButton.title = t.settingsButton
         refreshButton?.title = t.refreshDevices
+        updateButton?.title = t.checkForUpdates
         airplayLabel.stringValue = t.airPlaySection
         airplayEmpty.stringValue = t.airPlayEmpty
         localLabel.stringValue = t.localSection

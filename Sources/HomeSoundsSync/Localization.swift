@@ -130,6 +130,13 @@ struct AppText {
         }
     }
 
+    var checkForUpdates: String {
+        switch language {
+        case .ko: return "업데이트 확인…"
+        case .en: return "Check for Updates…"
+        }
+    }
+
     var refreshDone: String {
         switch language {
         case .ko: return "새로고침됨 ✓"

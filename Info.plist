@@ -22,5 +22,18 @@
     <string>15.0</string>
     <key>NSAudioCaptureUsageDescription</key>
     <string>HomeSounds Sync needs system audio recording permission to capture Apple Music and sync local speakers with HomePod/AirPlay speakers. Apple Music의 소리를 캡처해 로컬 스피커와 HomePod/AirPlay 스피커를 동기화하기 위해 사용됩니다.</string>
+    <!-- Sparkle. SUPublicEDKey is what makes an update trustworthy: Sparkle
+         accepts a download only if its EdDSA signature verifies against the key
+         the *installed* copy shipped with. Changing either of these two values
+         strands everyone running an older build, so they are effectively
+         permanent once a version is out. -->
+    <key>SUFeedURL</key>
+    <string>https://raw.githubusercontent.com/techjuicelab/homesounds-sync/main/appcast.xml</string>
+    <key>SUPublicEDKey</key>
+    <string>Efqk/yyyq+Br71amu6/POKoiYz6RH4cpOhE7cpva94Q=</string>
+    <key>SUEnableAutomaticChecks</key>
+    <true/>
+    <key>SUScheduledCheckInterval</key>
+    <integer>86400</integer>
 </dict>
 </plist>
