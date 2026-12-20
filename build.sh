@@ -188,7 +188,7 @@ for other in /Applications "$HOME/Applications"; do
   [ "$other" = "$INSTALL_DIR" ] && continue
   [ -e "$other/$APP" ] || continue
   [ -x "$LSREGISTER" ] && "$LSREGISTER" -f -u "$other/$APP" || true
-  rm -rf "$other/$APP"
+  rm -rf "${other:?}/$APP"
   echo "   정리: 이전 설치본 제거 — $other/$APP"
 done
 

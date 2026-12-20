@@ -13,13 +13,24 @@ APP="HomeSoundsSync.app"
 VOL="HomeSounds Sync"
 DMG="HomeSoundsSync.dmg"
 
-[ -d "$APP" ] || { echo "❌ $APP 이 없습니다. 먼저 ./build.sh 를 실행하세요."; exit 1; }
+# build.sh 는 앱을 설치 위치(/Applications 등)로 옮기고 빌드 폴더의 사본을 지운다.
+# 빌드 폴더에 사본이 있으면 그것을, 없으면 설치된 앱을 쓴다.
+SRC_APP=""
+if [ -d "$APP" ]; then
+  SRC_APP="$APP"
+else
+  for dir in "${HOMESOUNDS_INSTALL_DIR:-}" /Applications "$HOME/Applications"; do
+    [ -n "$dir" ] && [ -d "${dir%/}/$APP" ] && { SRC_APP="${dir%/}/$APP"; break; }
+  done
+fi
+[ -n "$SRC_APP" ] || { echo "❌ $APP 을 찾지 못했습니다. 먼저 ./build.sh 를 실행하세요."; exit 1; }
+echo "  · 사용할 앱: $SRC_APP"
 
 rm -f "$DMG"
 STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
 
-cp -R "$APP" "$STAGE/"
+cp -R "$SRC_APP" "$STAGE/"
 ln -s /Applications "$STAGE/Applications"        # 드래그-투-Applications
 cp README.md "$STAGE/README.md" 2>/dev/null || true
 
