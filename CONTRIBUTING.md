@@ -12,8 +12,8 @@ device combinations, and PRs are all welcome.
 ## Build & run
 
 ```bash
-./build.sh          # SwiftPM release build + .app bundle (ad-hoc signed)
-open ./HomeSoundsSync.app
+./build.sh          # SwiftPM release build + .app bundle, installed to /Applications
+open -a HomeSoundsSync
 ```
 
 OwnTone (the AirPlay 2 sender) is set up separately:

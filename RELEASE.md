@@ -1,7 +1,9 @@
 # Releasing HomeSounds Sync
 
-The default `./build.sh` produces an **ad-hoc signed** app, which is fine to run
-locally but Gatekeeper will block it for other users (`spctl` shows `rejected`).
+The default `./build.sh` produces an app signed with the local
+`TechJuice Local Code Signing` certificate if it is in your keychain, or
+**ad-hoc signed** otherwise, and installs it to `/Applications` (or
+`~/Applications`). Either is fine to run locally but Gatekeeper will block it for other users (`spctl` shows `rejected`).
 To distribute via GitHub Releases you need a Developer ID signature, the Hardened
 Runtime, and notarization.
 
@@ -23,15 +25,15 @@ Runtime, and notarization.
 CODESIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" ./build.sh
 
 # 2) Zip and submit for notarization
-ditto -c -k --keepParent HomeSoundsSync.app HomeSoundsSync.zip
+ditto -c -k --keepParent /Applications/HomeSoundsSync.app HomeSoundsSync.zip
 xcrun notarytool submit HomeSoundsSync.zip --keychain-profile homesounds-notary --wait
 
 # 3) Staple the ticket so it validates offline
-xcrun stapler staple HomeSoundsSync.app
+xcrun stapler staple /Applications/HomeSoundsSync.app
 
 # 4) Verify
-spctl -a -vvv --type execute HomeSoundsSync.app   # should say: accepted, source=Notarized Developer ID
-codesign -dvvv --verbose=4 HomeSoundsSync.app 2>&1 | grep -E "Authority|Runtime"
+spctl -a -vvv --type execute /Applications/HomeSoundsSync.app   # should say: accepted, source=Notarized Developer ID
+codesign -dvvv --verbose=4 /Applications/HomeSoundsSync.app 2>&1 | grep -E "Authority|Runtime"
 ```
 
 Then zip the stapled `.app` again for the GitHub Release asset.

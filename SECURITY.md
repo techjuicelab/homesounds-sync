@@ -24,8 +24,11 @@ separate process) to send it to AirPlay speakers. Notable points:
   sent to the FIFO/local outputs in real time.
 - **Supply chain.** `setup.sh` pins OwnTone/libinotify versions and verifies their
   SHA-256 before building, and aborts if the HomePod pairing patch fails to apply.
-- **No telemetry / network calls** other than the localhost OwnTone API and the
-  AirPlay traffic OwnTone itself generates.
+- **No telemetry.** The only network calls are the localhost OwnTone API, the
+  AirPlay traffic OwnTone itself generates, and — when `build.sh` embedded
+  Sparkle — the update check: a daily (or **Check for Updates…**) fetch of this
+  repository's `appcast.xml` from raw.githubusercontent.com, plus the update
+  download itself.
 
 ## Distribution
 

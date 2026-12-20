@@ -49,7 +49,7 @@ Requirements: Homebrew, Xcode Command Line Tools, macOS 15.0+ (Sequoia). The Cor
 ./setup.sh
 ```
 
-The script installs dependencies, builds patched OwnTone, writes configuration, creates the FIFO, builds the app, and registers OwnTone as a login LaunchAgent. The first run can take a while because ffmpeg is built.
+The script installs dependencies, builds patched OwnTone, writes configuration, creates the FIFO, builds the app, and registers OwnTone as a login LaunchAgent. The first run can take a while because ffmpeg is built. The app is installed to `/Applications/HomeSoundsSync.app` (`~/Applications` if `/Applications` is not writable; override with `HOMESOUNDS_INSTALL_DIR`).
 
 After installation, do this once: open [http://localhost:3689](http://localhost:3689), click the speaker icon, and select your HomePod. After that, use HomeSounds Sync to turn speakers on and off.
 
@@ -74,6 +74,8 @@ Use music with clear timing, such as vocals, claps, or drums.
 Per-device delay, volume, selection, and language are saved automatically.
 
 Use the **Settings** button in the app to switch between English and Korean. The main window, settings guide, row labels, and alerts update immediately.
+
+Updates: `build.sh` embeds the [Sparkle](https://sparkle-project.org) updater when it can be downloaded. The app then checks this repository's `appcast.xml` (on raw.githubusercontent.com) once a day, and **Check for Updates…** in Settings checks on demand.
 
 ### Sync Tuning
 
@@ -125,7 +127,8 @@ swiftc -O /tmp/rt/main.swift /tmp/rt/RingBuffer.swift -o /tmp/ringtest && /tmp/r
 ```bash
 launchctl bootout gui/$(id -u)/com.techjuice.owntone
 rm -f ~/Library/LaunchAgents/com.techjuice.owntone.plist
-rm -rf ~/owntone_data
+rm -rf ~/owntone_data ~/.homesounds-build
+rm -rf /Applications/HomeSoundsSync.app ~/Applications/HomeSoundsSync.app
 ```
 
 ### License
@@ -179,7 +182,7 @@ Apple Music --(로컬 출력, Computer)--> [HomeSounds Sync: Core Audio 프로�
 ./setup.sh
 ```
 
-의존성 설치, 패치된 OwnTone 빌드, 설정 작성, FIFO 생성, 앱 빌드, OwnTone 로그인 자동시작 등록까지 한 번에 처리합니다. ffmpeg 빌드 때문에 처음에는 시간이 걸릴 수 있습니다.
+의존성 설치, 패치된 OwnTone 빌드, 설정 작성, FIFO 생성, 앱 빌드, OwnTone 로그인 자동시작 등록까지 한 번에 처리합니다. ffmpeg 빌드 때문에 처음에는 시간이 걸릴 수 있습니다. 앱은 `/Applications/HomeSoundsSync.app`에 설치됩니다(`/Applications`에 쓸 수 없으면 `~/Applications`, `HOMESOUNDS_INSTALL_DIR`로 지정 가능).
 
 설치 후 한 번만 [http://localhost:3689](http://localhost:3689)에 접속해 스피커 아이콘을 누르고 본인 HomePod을 선택하세요. 이후에는 HomeSounds Sync 앱에서 켜고 끄면 됩니다.
 
@@ -204,6 +207,8 @@ Apple Music --(로컬 출력, Computer)--> [HomeSounds Sync: Core Audio 프로�
 기기별 지연, 볼륨, 선택 상태, 언어 설정은 자동 저장됩니다.
 
 앱의 **설정** 버튼에서 영어/한국어를 바꿀 수 있습니다. 메인창, 설정 안내, 행 라벨, 알림이 즉시 바뀝니다.
+
+업데이트: `build.sh`는 내려받을 수 있으면 [Sparkle](https://sparkle-project.org) 업데이트 프레임워크를 앱에 넣습니다. 그러면 앱이 하루 한 번 이 저장소의 `appcast.xml`(raw.githubusercontent.com)을 확인하고, 설정의 **업데이트 확인…** 버튼으로 바로 확인할 수도 있습니다.
 
 ### 싱크 미세조정
 
@@ -255,7 +260,8 @@ swiftc -O /tmp/rt/main.swift /tmp/rt/RingBuffer.swift -o /tmp/ringtest && /tmp/r
 ```bash
 launchctl bootout gui/$(id -u)/com.techjuice.owntone
 rm -f ~/Library/LaunchAgents/com.techjuice.owntone.plist
-rm -rf ~/owntone_data
+rm -rf ~/owntone_data ~/.homesounds-build
+rm -rf /Applications/HomeSoundsSync.app ~/Applications/HomeSoundsSync.app
 ```
 
 ### 라이선스
