@@ -64,10 +64,17 @@ final class SyncEngine {
     var airPlayEnabled: Bool { fifo.enabled }
     /// Recent successful FIFO writes. Receiver selection is checked separately.
     var fifoConnected: Bool { fifo.connected }
+    var musicProbe: MusicProbe { capture.musicProbe }
 
     func beginTones(louder: Bool) -> Bool {
         guard running, !outputs.isEmpty, fifo.enabled else { return false }
         return capture.beginTones(louder: louder)
+    }
+
+    func nextTones(louder: Bool) -> Bool {
+        guard running, !outputs.isEmpty, fifo.connected, capture.nextTones(louder: louder) else { return false }
+        ring.discardHistory()
+        return true
     }
 
     func endTones() {

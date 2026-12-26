@@ -12,6 +12,7 @@ private final class MemoryDefaults: UserDefaults {
 @main struct StudioFixture {
     @MainActor static func main() throws {
         checkRoutes()
+        checkCorrection()
         let store = MemoryDefaults()
         store.set(["usb": 1680.0], forKey: "localDelayMsByUID")
         store.set(["usb", "gone"], forKey: "enabledLocalUIDs")
@@ -93,6 +94,8 @@ private final class FakeEngine: StudioEngine {
     var onOutputLost: ((String) -> Void)?
     var send = false
     var rejectLocal = false
+    let musicProbe = MusicProbe()
+    func nextTones(louder: Bool) -> Bool { tonesSent }
     var tonesSent = false
     var lastDelay = 0.0
     func beginTones(louder: Bool) -> Bool { tonesSent = true; return true }
@@ -133,8 +136,15 @@ private final class FakeEngine: StudioEngine {
     studio.toggle()
     precondition(studio.startLiveTones(uid: "one", remote: "2", baseline: 300, louder: true))
     precondition(studio.tonesSent && engine.lastDelay == 300 && studio.tuning.delay("one") == 2000)
+    precondition(studio.repeatLiveTones(uid: "one", remote: "2", delay: 940, louder: true))
+    precondition(engine.lastDelay == 940 && studio.tuning.delay("one") == 2000)
     studio.endLiveTones(uid: "one")
     precondition(engine.lastDelay == 2000 && !studio.tonesSent && studio.running && studio.streaming)
+    studio.hasSound = true
+    precondition(studio.startMusicTest(uid: "one", remote: "2", delay: 930))
+    precondition(engine.lastDelay == 930 && studio.tuning.delay("one") == 2000)
+    studio.endMusicTest(uid: "one")
+    precondition(engine.lastDelay == 2000 && studio.takeMusicTest().isEmpty)
     studio.calibrating = false
     studio.air.setPreviewOutputs([living, extra])
     studio.poll()
@@ -172,4 +182,25 @@ private final class FakeEngine: StudioEngine {
     studio.poll()
     precondition(!engine.running && studio.issue != nil)
     print("Route gating, extra speakers, last output, local failure, format change, stalled input, Music quit and offline pipe passed")
+}
+
+private func checkCorrection() {
+    let rate = 48000.0
+    var loop = CalibrationLoop(original: 903)
+    for round in 1...2 {
+        var samples = [Float](repeating: 0, count: 9 * 48_000)
+        for remote in [false, true] {
+            let pulse = CalibrationDSP.pulse(remote: remote, sampleRate: rate)
+            let ms = remote ? 980 + (round > 1 ? 250 : 0) : Int(loop.trial)
+            for n in 0..<3 {
+                let start = 96000 + ms * 48 + 57600 * n
+                for k in pulse.indices { samples[start + k] += pulse[k] }
+            }
+        }
+        let reading = AutoTuneSession.analyze(round: round, trial: loop.trial, samples: samples, rate: rate,
+                                              music: false, reference: [], referenceRate: rate, t: .en)
+        let action = loop.accept(reading.residual)
+        precondition(round == 1 ? action == .retry : action == .apply(980))
+    }
+    print("Two-round 903 → 980 ms tone correction and stagger compensation passed")
 }

@@ -53,14 +53,15 @@ import Synchronization
         return name.takeRetainedValue() as String
     }
 
-    func start() throws {
+    func start(music: Bool = false) throws {
         abort()
         guard AVCaptureDevice.authorizationStatus(for: .audio) == .authorized else { throw Failure.permission }
         guard inputID != kAudioObjectUnknown else { throw Failure.unavailable }
-        let session = try MicRecording()
+        let cutoff = music ? 16 : 10
+        let session = try MicRecording(cutoff: cutoff)
         recording = session
         timeout = Task { @MainActor [weak self, weak session] in
-            do { try await Task.sleep(for: .seconds(12)) } catch { return }
+            do { try await Task.sleep(for: .seconds(cutoff)) } catch { return }
             guard let session, self?.recording === session else { return }
             session.finish()
         }
@@ -85,7 +86,7 @@ private final class MicRecording {
     private var engine: AVAudioEngine?
     let buffer: MicSamples
 
-    init() throws {
+    init(cutoff: Int) throws {
         let engine = AVAudioEngine()
         let input = engine.inputNode
         let hardware = input.inputFormat(forBus: 0)
@@ -97,7 +98,7 @@ private final class MicRecording {
               (8000...192000).contains(stream.sampleRate) else {
             throw CalibrationMic.Failure.invalidFormat
         }
-        let target = MicSamples(rate: stream.sampleRate)
+        let target = MicSamples(rate: stream.sampleRate, cutoff: cutoff)
         self.buffer = target
         self.engine = engine
         input.installTap(onBus: 0, bufferSize: 1024, format: nil) { [target] audio, _ in
@@ -126,9 +127,9 @@ private final class MicSamples: @unchecked Sendable {
     private let length = Atomic<Int>(0)
     private let invalid = Atomic<Bool>(false)
 
-    init(rate: Double) {
+    init(rate: Double, cutoff: Int) {
         self.rate = rate
-        capacity = Int(rate * 12)
+        capacity = Int(rate * Double(cutoff))
         samples = .allocate(capacity: capacity)
         samples.initialize(repeating: 0, count: capacity)
     }

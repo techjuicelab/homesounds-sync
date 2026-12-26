@@ -79,9 +79,11 @@ final class ProcessTapCapture {
     private let scratchFrames = 16384
     private let scratch: UnsafeMutablePointer<Float>
     private let remoteScratch: UnsafeMutablePointer<Float>
+    let musicProbe = MusicProbe()
     private var tones: LiveTones?
 
     func beginTones(louder: Bool) -> Bool { tones?.begin(louder: louder) ?? false }
+    func nextTones(louder: Bool) -> Bool { tones?.next(louder: louder) ?? false }
     func endTones() { tones?.end() }
     var tonesSent: Bool { tones?.tonesSent ?? false }
 
@@ -153,6 +155,7 @@ final class ProcessTapCapture {
     }
 
     func stop() {
+        musicProbe.cancel()
         endTones()
         if let proc = ioProcID, aggregateID != kAudioObjectUnknown {
             AudioDeviceStop(aggregateID, proc)
@@ -234,6 +237,7 @@ final class ProcessTapCapture {
         let scratch = self.scratch
         let scratchFrames = self.scratchFrames
         let remote = self.remoteScratch
+        let musicProbe = self.musicProbe
         let tones = LiveTones(sampleRate: sampleRate)
         self.tones = tones
 
@@ -289,6 +293,11 @@ final class ProcessTapCapture {
                 }
             }
             meter.observe(peak)
+            if musicProbe.render(local: scratch, remote: remote, frames: producedFrames) {
+                ring.write(interleaved: scratch, frames: producedFrames)
+                fifo?.feed(interleaved: remote, frames: producedFrames)
+                return
+            }
             let injecting = tones.render(local: scratch, remote: remote, frames: producedFrames)
             ring.write(interleaved: scratch, frames: producedFrames)
             fifo?.feed(interleaved: injecting ? remote : scratch, frames: producedFrames)

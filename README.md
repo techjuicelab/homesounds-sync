@@ -1,4 +1,4 @@
-# HomeSounds Sync 1.1
+# HomeSounds Sync 1.2
 
 [한국어](#한국어) · [English](#english) · [Contributing](CONTRIBUTING.md) · [Releases](RELEASE.md) · [Privacy](SECURITY.md)
 
@@ -20,9 +20,17 @@ Mac과 HomePod에서 같은 곡을 틀었을 때 박자가 두 번 들리면, Ma
 
 ### 자동 보정
 
-음악을 일시 정지하세요. 동기화 중이라면 연결을 유지한 채로 측정하는 것을 권합니다. Mac 출력 하나와 AirPlay 출력 하나만 켠 뒤 **자동 보정 → 측정 시작**을 누르세요. 평소 듣는 위치에 기본 마이크를 두고 권한을 허용합니다. 두 스피커에서 약 9초 동안 서로 다른 짧은 기준음이 세 번씩 재생됩니다. 소리가 작을 때는 **기준음만 더 크게**를 켜고 다시 측정하세요. 음성용 소음 제거가 강한 마이크는 기준음을 걸러낼 수 있습니다.
+Mac 출력 하나와 AirPlay 출력 하나를 선택하고 마이크를 듣는 위치에 두세요. 가능하면 곡을 재생하고 동기화를 시작해 실제 연결을 유지하세요. **자동 보정**에서 방식을 고르고 **측정 시작**을 누릅니다.
 
-측정은 이 Mac에서 처리합니다. 마이크 소리는 저장하거나 전송하지 않습니다. 세 쌍의 시간차가 8 ms 이내로 일치하고 계산한 값이 0~4,000 ms이면 B를 덮어쓰고 선택합니다. A는 유지됩니다. 실패하거나 취소하면 지연값이 바뀌지 않습니다. 마이크 위치와 AirPlay 버퍼에 따라 재생 시 오차가 남을 수 있습니다. 동기화가 꺼져 있었다면 시작하고, 음악을 다시 재생하세요.
+| 방식 | 시간 | 사용법 |
+| --- | --- | --- |
+| 기준음 보정 | 18~36초 | 음악을 잠시 멈추세요. 매회 세 쌍의 짧은 기준음으로 지연을 맞추고 다시 확인합니다. 작게 들리면 기준음 +6 dB를 선택하세요. |
+| 음악 보정 | 30~60초 | 동기화 중에 곡을 계속 재생하세요. 15초마다 원곡을 Mac, AirPlay, 양쪽 순서로 내보내 마이크 신호와 비교합니다. |
+| 빠른 측정 | 약 9초 | 음악을 잠시 멈추세요. 기준음 한 회로 0~4,000 ms를 추정해 추가 검증 없이 B에 적용합니다. |
+
+반복 보정은 현재 지연에서 시작해 300~3,500 ms 안에서 최대 네 번 시험합니다. 두 측정이 가리키는 목표값이 8 ms 이내로 일치하고 마지막 잔차가 3 ms 이내일 때만 **실제로 시험한 지연**을 B에 저장하고 선택합니다. A는 유지합니다. 취소하거나 결과가 불확실하면 이전 설정으로 돌아갑니다. 이는 저장 기준이며 모든 청취 위치나 재연결 후의 오차를 보장하지 않습니다.
+
+기준음은 재측정 때 두 소리를 250 ms 간격으로 분리하고 그 차이를 계산에서 뺍니다. 음악 모드는 미세 조정용이며 차이가 500 ms를 넘거나 잡음, 반복 구간, 마이크의 음성 분리 등으로 일치 여부가 불확실하면 기준음 보정을 권합니다. 마이크와 원곡 샘플은 이 Mac의 메모리에서만 분석합니다.
 
 ### 설치와 개발
 
@@ -61,9 +69,17 @@ Use Command-Return to toggle sync, Command-R to refresh and Command-comma for la
 
 ### Auto tune
 
-Pause Music and enable one local and one AirPlay speaker. Keep sync running to measure the current connection, then choose **Auto tune → Measure**. Place the default mic at your listening position and grant microphone access. Each speaker plays three short sweeps over about nine seconds. Use **Louder test tones** if needed. A microphone with voice isolation may suppress the sweeps.
+Select one Mac and one AirPlay speaker. Place the default mic near your listening position. For best results play a song and start sync first, then keep the connection open. Choose **Auto tune** and a method, then click **Measure**.
 
-On-device matched filters compare acoustic arrival times. Microphone audio stays in memory. Three consistent offsets within an 8 ms spread and a result of 0–4,000 ms replace and activate B. A is preserved. Cancellation and inconclusive measurements leave both slots unchanged. Start sync if needed and resume Music. Variations in AirPlay buffering or mic position can still require fine tuning.
+| Method | Duration | Playback |
+| --- | --- | --- |
+| Test tones | 18–36 s | Pause Music. Three pairs of sweeps per round adjust and recheck delay. Enable Tones +6 dB for quiet rooms with weak signals. |
+| Music | 30–60 s | Keep sync and music playing. Each 15-second round plays the Mac, AirPlay, then both, comparing the original song with the mic. |
+| Quick | About 9 s | Pause Music. Estimate 0–4,000 ms in one sweep sequence and replace B without rechecking. |
+
+The two iterative modes start from the current delay within 300–3,500 ms and run up to four rounds. Two valid target estimates must agree within 8 ms and the final measured residual must be within 3 ms. Only then does the tested delay replace and activate B. A stays unchanged. Cancellation or insufficient confidence restores the original settings. These thresholds do not guarantee alignment after reconnecting or moving the mic.
+
+On repeat rounds the AirPlay sweep starts 250 ms later to separate nearly simultaneous arrivals. The estimator subtracts that offset. Music mode is for fine tuning within 500 ms. For weak or ambiguous matches, try Test tones. Repetition, noise and mic voice isolation can affect recognition. Audio analysis runs in memory on this Mac.
 
 ### Build and setup
 

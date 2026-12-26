@@ -46,7 +46,11 @@ func checkLiveTones(rate: Int, louder: Bool) {
         guard tones.render(local: &local, remote: &remote, frames: count) else {
             fatalError("unexpected early timeout")
         }
-        guard tones.tonesSent == (pos >= sentAt) else { fatalError("incorrect submission status") }
+        // A buffer reaching past the deadline has already returned Music in
+        // its tail and must no longer admit another round.
+        guard tones.tonesSent == (pos >= sentAt && pos + count <= cutoff) else {
+            fatalError("incorrect submission status")
+        }
         for i in 0..<count {
             let frame = i + pos
             var expectedA: Float = frame < cutoff ? 0 : music
@@ -92,6 +96,54 @@ check("old completion cannot mark or cancel retry", !retry.tonesSent
 retry.didSubmit()
 check("retry starts with two seconds of silence", !retry.tonesSent && local.prefix(32_000).allSatisfy { $0 == 0 })
 retry.end()
+
+// Both standalone and live calibration use the same sequencer. Simulate four
+// nine-second measurements with one uninterrupted stream of 512-frame blocks.
+func checkRounds() {
+    let rate = 48_000
+    let size = PipeConverter.frames
+    let tones = LiveTones(sampleRate: Double(rate))
+    let a = CalibrationDSP.pulse(remote: false, sampleRate: Double(rate))
+    let b = CalibrationDSP.pulse(remote: true, sampleRate: Double(rate))
+    var local = [Float](repeating: 0, count: size * 2)
+    var remote = local
+    for round in 0..<4 {
+        let louder = round % 2 != 0
+        let scale: Float = louder ? 2 : 1
+        let extra = round == 0 ? 0 : rate / 4
+        let last = rate * 44 / 10 + extra + b.count
+        let ready = round == 0 ? tones.begin(louder: louder) : tones.next(louder: louder)
+        check("round \(round + 1) starts fresh", ready && !tones.tonesSent && !tones.next(louder: false))
+        for pos in stride(from: 0, to: 9 * rate, by: size) {
+            local.withUnsafeMutableBufferPointer { $0.update(repeating: 0.55) }
+            guard tones.render(local: &local, remote: &remote, frames: size) else {
+                fatalError("Music resumed between measurements")
+            }
+            for i in 0..<size {
+                let elapsed = pos + i - rate * 2
+                let index = elapsed % (rate * 12 / 10)
+                let withinTrain = elapsed >= 0 && elapsed < rate * 36 / 10
+                let x: Float = withinTrain && index < a.count ? a[index] * scale : 0
+                let y: Float = withinTrain && index >= extra && index < extra + b.count ? b[index - extra] * scale : 0
+                let j = 2 * i
+                guard local[j] == x, local[j+1] == x, remote[j] == y, remote[j+1] == y else {
+                    fatalError("unexpected tone, stale audio or Music in round \(round + 1), frame \(pos+i)")
+                }
+            }
+            tones.didSubmit()
+            guard tones.tonesSent == (pos + size >= last) else { fatalError("premature completion") }
+        }
+    }
+    check("four rounds maximum and 250 ms remote offset only on repeats", !tones.next(louder: true))
+    tones.end()
+    check("cancel rejects continuation and permits a new session", !tones.next(louder: false) && tones.begin(louder: false))
+    tones.end()
+}
+checkRounds()
+let inactive = CalibrationPlayer()
+check("standalone cannot continue when stopped", !inactive.nextRound(delayMs: 800, louder: true)
+      && !inactive.connected && !inactive.tonesSent)
+inactive.stop()
 
 // A continuous one kHz sine should retain its duration, pitch and channel
 // positions when converted from a series of separate capture callbacks.

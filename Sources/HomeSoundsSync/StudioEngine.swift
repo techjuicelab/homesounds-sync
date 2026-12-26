@@ -9,6 +9,8 @@ protocol StudioEngine: AnyObject {
     var captureFormatChanged: Bool { get }
     var captureSampleRate: Double { get }
     var onOutputLost: ((String) -> Void)? { get set }
+    var musicProbe: MusicProbe { get }
+    func nextTones(louder: Bool) -> Bool
     func beginTones(louder: Bool) -> Bool
     func endTones()
     var tonesSent: Bool { get }

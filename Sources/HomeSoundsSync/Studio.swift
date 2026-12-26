@@ -165,6 +165,23 @@ final class Studio {
         }
     }
     var tonesSent: Bool { engine.tonesSent }
+    func startMusicTest(uid: String, remote: String, delay: Double) -> Bool {
+        guard running, hasSound, streaming, active == [uid], air.activeIDs == [remote],
+              !engine.captureFormatChanged, engine.musicProbe.begin(rate: engine.captureSampleRate) else { return false }
+        engine.setDelay(uid: uid, ms: delay)
+        return true
+    }
+    func takeMusicTest() -> [Float] { engine.musicProbe.finish() }
+    func endMusicTest(uid: String) {
+        engine.musicProbe.cancel()
+        engine.setDelay(uid: uid, ms: tuning.delay(uid))
+    }
+    func repeatLiveTones(uid: String, remote: String, delay: Double, louder: Bool) -> Bool {
+        guard running, streaming, active == [uid], air.activeIDs == [remote],
+              !engine.captureFormatChanged, engine.nextTones(louder: louder) else { return false }
+        engine.setDelay(uid: uid, ms: delay)
+        return true
+    }
     func startLiveTones(uid: String, remote: String, baseline: Double, louder: Bool) -> Bool {
         guard running, streaming, active == [uid], air.activeIDs == [remote],
               !engine.captureFormatChanged, engine.beginTones(louder: louder) else { return false }

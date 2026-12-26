@@ -11,9 +11,12 @@ samples and personal device details out of public issues.
   memory and sends them to local outputs and, when enabled, an OwnTone FIFO.
   The project does not save audio recordings.
 - Auto tune requests microphone access only when you start a measurement.
-  It compares three pairs of short test tones in memory (about 9 seconds,
-  12-second capture cap). The mic signal is never played, written to disk
-  or transmitted. The selected delay is stored in local preferences.
+  Test tones and Music run up to four bounded rounds, about 9 or 15 seconds
+  each. Capture buffers are capped at 10 or 16 seconds per round. Quick runs
+  one tone sequence. Music mode separates the output paths in the app without
+  changing volume preferences, and compares a mono reference with the mic.
+  Microphone samples are processed in memory, never played, written to disk
+  or transmitted. The verified delay is stored in local preferences.
 - The optional Music output check requests Automation consent. It reads the
   current AirPlay selection and matches device types by address in memory. It does not change Music's output devices.
 - Preferences are stored locally. Treat device names and diagnostics as
