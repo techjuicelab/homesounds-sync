@@ -24,8 +24,8 @@ import Sparkle
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         studio.endPolling()
-        guard studio.running || studio.air.refreshing else { return .terminateNow }
-        if studio.running { studio.stop() }
+        guard studio.running || studio.calibrating || studio.air.refreshing else { return .terminateNow }
+        if studio.running || studio.calibrating { studio.stop() }
         Task { @MainActor in
             await studio.air.waitUntilIdle()
             sender.reply(toApplicationShouldTerminate: true)
@@ -47,7 +47,7 @@ import Sparkle
         .commands {
             CommandGroup(replacing: .appSettings) {
                 Button(services.studio.language("설정…", "Settings…")) { services.studio.panel = .settings }
-                    .keyboardShortcut(",", modifiers: .command)
+                    .keyboardShortcut(",", modifiers: .command).disabled(services.studio.calibrating)
             }
         }
         MenuBarExtra {
@@ -75,8 +75,8 @@ struct QuickMenu: View {
                 openWindow(id: "studio")
                 NSApp.activate(ignoringOtherApps: true)
             }
-        }.disabled(!studio.running && (!studio.canStart || !studio.musicOpen))
-        if let d = studio.selectedDevice, studio.tuning.enabled.contains(d.uid) {
+        }.disabled(studio.calibrating || (!studio.running && (!studio.canStart || !studio.musicOpen)))
+        if !studio.calibrating, let d = studio.selectedDevice, studio.tuning.enabled.contains(d.uid) {
             Divider()
             let ms = Int(studio.tuning.delay(d.uid))
             Text("\(d.name) · \(ms) ms")

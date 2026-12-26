@@ -166,5 +166,17 @@ for _ in 0..<200 {
 check("H long stall and retune skip every stale frame",
       freshOnly && !isSilent(renderWith(restarted, delay: 84_000)))
 
+ring.discardHistory()
+let cutoff = absWrite + 16384
+restarted.requestResync()
+var clean = true
+for _ in 0..<230 {
+    produce(block)
+    if renderWith(restarted, delay: 96_000).contains(where: { $0 != 0 && $0 < Float(cutoff) }) {
+        clean = false
+    }
+}
+check("I delayed output cannot replay a cancelled calibration", clean && !isSilent(renderWith(restarted, delay: 96_000)))
+
 print(failures == 0 ? "\nALL TESTS PASSED" : "\n\(failures) TEST(S) FAILED")
 exit(failures == 0 ? 0 : 1)

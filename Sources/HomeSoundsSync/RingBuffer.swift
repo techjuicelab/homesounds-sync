@@ -25,6 +25,14 @@ final class DelayRingBuffer {
     /// Published with release ordering so consumers see the audio data first.
     let writeFrame = Atomic<Int64>(0)
 
+    // A live measurement must not replay its tones if the user later
+    // increases delay. Reserve one maximum in-flight capture callback.
+    private let historyStart = Atomic<Int64>(0)
+    var earliestFrame: Int64 { historyStart.load(ordering: .acquiring) }
+    func discardHistory() {
+        historyStart.store(framesWritten + 16384, ordering: .releasing)
+    }
+
     init(capacityFrames: Int) {
         self.capacityFrames = capacityFrames
         self.storageCount = capacityFrames * 2
@@ -41,6 +49,7 @@ final class DelayRingBuffer {
     /// Call with capture and all readers stopped, before attaching a new set.
     /// Storage needn't be cleared: a new reader cannot address unpublished data.
     func resetSession() {
+        historyStart.store(0, ordering: .releasing)
         writeFrame.store(0, ordering: .releasing)
     }
 
@@ -109,6 +118,11 @@ final class DelayReader {
         let w = ring.writeFrame.load(ordering: .acquiring)
         let safeDelay = max(Int64(delayFrames), Int64(frames))   // never less than one block
         let target = w - safeDelay
+        let earliest = ring.earliestFrame
+        if earliest > firstFreshFrame {
+            firstFreshFrame = earliest
+            if readFrame < earliest { primed = false }
+        }
 
         if !primed {
             guard target >= firstFreshFrame else {

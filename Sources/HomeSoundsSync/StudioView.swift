@@ -72,7 +72,11 @@ struct StudioView: View {
         .background((scheme == .dark ? Color(white: 0.09) : Color(red: 0.954, green: 0.958, blue: 0.981)).ignoresSafeArea())
         .tint(.iris)
         .sheet(item: $studio.panel) { panel in
-            Options(studio: studio, panel: panel, checkUpdates: checkUpdates)
+            if panel == .calibration {
+                CalibrationSheet(studio: studio)
+            } else {
+                Options(studio: studio, panel: panel, checkUpdates: checkUpdates)
+            }
         }
     }
 }

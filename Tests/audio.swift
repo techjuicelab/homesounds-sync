@@ -22,6 +22,77 @@ check("finite peak held until read", meter.takePeak() == 0.5 && meter.takePeak()
 meter.observe(2)
 check("peak meter clamped at 1", meter.takePeak() == 1)
 
+// Drive the IOProc's substitution logic from memory. Deliberately straddle
+// pulse edges and the ten-second timeout with non-aligned callback lengths.
+func checkLiveTones(rate: Int, louder: Bool) {
+    let tones = LiveTones(sampleRate: Double(rate))
+    let a = CalibrationDSP.pulse(remote: false, sampleRate: Double(rate))
+    let b = CalibrationDSP.pulse(remote: true, sampleRate: Double(rate))
+    let scale: Float = louder ? 2 : 1
+    let music: Float = 0.425
+    let block = 997
+    var local = [Float](repeating: music, count: block * 2)
+    var remote = local
+    let starts = [rate * 2, rate * 32 / 10, rate * 44 / 10]
+    let sentAt = starts[2] + a.count
+    let cutoff = 10 * rate
+    check("idle passes Music through", !tones.render(local: &local, remote: &remote, frames: block)
+          && local.allSatisfy { $0 == music })
+    check("one active tone request", tones.begin(louder: louder) && !tones.begin(louder: !louder))
+    var pos = 0
+    while pos < cutoff {
+        let count = pos < sentAt - 1 ? min(block, sentAt - 1 - pos) : block
+        local.withUnsafeMutableBufferPointer { $0.update(repeating: music) }
+        guard tones.render(local: &local, remote: &remote, frames: count) else {
+            fatalError("unexpected early timeout")
+        }
+        guard tones.tonesSent == (pos >= sentAt) else { fatalError("incorrect submission status") }
+        for i in 0..<count {
+            let frame = i + pos
+            var expectedA: Float = frame < cutoff ? 0 : music
+            var expectedB = expectedA
+            for start in starts where frame >= start && frame < start + a.count {
+                expectedA = a[frame - start] * scale
+                expectedB = b[frame - start] * scale
+            }
+            let j = 2 * i
+            guard local[j] == expectedA, local[j+1] == expectedA,
+                  remote[j] == expectedB, remote[j+1] == expectedB else {
+                fatalError("incorrect stereo signal at frame \(frame)")
+            }
+        }
+        pos += count
+        tones.didSubmit()
+    }
+    check("\(rate) Hz, ×\(scale) stereo trains, exact timing and automatic Music return",
+          !tones.render(local: &local, remote: &remote, frames: block) && !tones.tonesSent)
+    check("can start again after timeout", tones.begin(louder: false))
+    tones.end()
+    tones.end()
+    local.withUnsafeMutableBufferPointer { $0.update(repeating: music) }
+    check("cancel restores Music", !tones.render(local: &local, remote: &remote, frames: block)
+          && local.allSatisfy { $0 == music })
+}
+
+checkLiveTones(rate: 44_100, louder: false)
+checkLiveTones(rate: 48_000, louder: true)
+checkLiveTones(rate: 192_000, louder: false)
+
+// Cancel and restart before the IOProc publishes its previous completion.
+let retry = LiveTones(sampleRate: 8_000)
+var local = [Float](repeating: 0, count: 2 * 80_000)
+var remote = local
+check("first request reaches its last buffer", retry.begin(louder: false)
+      && retry.render(local: &local, remote: &remote, frames: 80_000))
+retry.end()
+check("immediate retry", retry.begin(louder: false))
+retry.didSubmit()
+check("old completion cannot mark or cancel retry", !retry.tonesSent
+      && retry.render(local: &local, remote: &remote, frames: 16_000))
+retry.didSubmit()
+check("retry starts with two seconds of silence", !retry.tonesSent && local.prefix(32_000).allSatisfy { $0 == 0 })
+retry.end()
+
 // A continuous one kHz sine should retain its duration, pitch and channel
 // positions when converted from a series of separate capture callbacks.
 for rate in [44_100, 48_000, 88_200, 96_000, 192_000] {

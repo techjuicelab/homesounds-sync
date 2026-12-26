@@ -76,8 +76,22 @@ def prepare(root, media):
     old = 'if (bind_address && strcmp(bind_address, "::") == 0)'
     patched_ptp = replace_once(ptp.read_text(), old,
                                'if (bind_address && (strcmp(bind_address, "::") == 0 || strcmp(bind_address, "127.0.0.1") == 0))')
+
+    # In 29.4 player_playback_start_byid synchronously calls the pipe's setup().
+    # Publish the id before setup snapshots is_autostarted, or EOF will be
+    # mistaken for an idle manual stream. Keep the upstream watch reset on stop.
+    pipe = root / "src/inputs/pipe.c"
+    source = pipe.read_text()
+    if source.count('pipe->is_autostarted = (source->id == pipe_autostart_id);') != 1:
+        raise ValueError("Unexpected OwnTone pipe setup")
+    marker = '  pipe_autostart_id = pipe->id;'
+    start = '  ret = player_playback_start_byid(pipe->id);\n  if (ret < 0)\n    {'
+    source = replace_once(source, '\n\n' + marker + '\n}', '\n}')
+    patched_pipe = replace_once(source, start, marker + '\n' + start + '\n      pipe_autostart_id = 0;')
+
     misc.write_text(patched_misc)
     ptp.write_text(patched_ptp)
+    pipe.write_text(patched_pipe)
     (root / 'homesounds.conf').write_text(config)
 
 

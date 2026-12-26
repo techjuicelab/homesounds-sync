@@ -93,6 +93,10 @@ private final class FakeEngine: StudioEngine {
     var onOutputLost: ((String) -> Void)?
     var send = false
     var rejectLocal = false
+    var tonesSent = false
+    var lastDelay = 0.0
+    func beginTones(louder: Bool) -> Bool { tonesSent = true; return true }
+    func endTones() { tonesSent = false }
     func takePeak() -> Double { 0.21 }
     func start(airPlay: Bool) throws { running = true; send = airPlay }
     func stop() { running = false; activeOutputUIDs = []; send = false }
@@ -103,7 +107,7 @@ private final class FakeEngine: StudioEngine {
         activeOutputUIDs.append(uid)
     }
     func removeOutput(uid: String) { activeOutputUIDs.removeAll { $0 == uid } }
-    func setDelay(uid: String, ms: Double) {}
+    func setDelay(uid: String, ms: Double) { lastDelay = ms }
     func setGain(uid: String, g: Double) {}
 }
 
@@ -124,6 +128,14 @@ private final class FakeEngine: StudioEngine {
     engine.fifoConnected = true
     studio.poll()
     precondition(studio.streaming && engine.send)
+    precondition(!studio.startLiveTones(uid: "one", remote: "3", baseline: 300, louder: false))
+    studio.calibrating = true
+    studio.toggle()
+    precondition(studio.startLiveTones(uid: "one", remote: "2", baseline: 300, louder: true))
+    precondition(studio.tonesSent && engine.lastDelay == 300 && studio.tuning.delay("one") == 2000)
+    studio.endLiveTones(uid: "one")
+    precondition(engine.lastDelay == 2000 && !studio.tonesSent && studio.running && studio.streaming)
+    studio.calibrating = false
     studio.air.setPreviewOutputs([living, extra])
     studio.poll()
     precondition(!studio.streaming && !engine.send && studio.running)

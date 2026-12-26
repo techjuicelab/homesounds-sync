@@ -78,6 +78,12 @@ final class ProcessTapCapture {
 
     private let scratchFrames = 16384
     private let scratch: UnsafeMutablePointer<Float>
+    private let remoteScratch: UnsafeMutablePointer<Float>
+    private var tones: LiveTones?
+
+    func beginTones(louder: Bool) -> Bool { tones?.begin(louder: louder) ?? false }
+    func endTones() { tones?.end() }
+    var tonesSent: Bool { tones?.tonesSent ?? false }
 
     private let meter = CaptureMeter()
     func takePeak() -> Double { meter.takePeak() }
@@ -86,9 +92,13 @@ final class ProcessTapCapture {
         self.ring = ring
         self.fifo = fifo
         self.scratch = .allocate(capacity: scratchFrames * 2)
+        self.remoteScratch = .allocate(capacity: scratchFrames * 2)
     }
 
-    deinit { scratch.deallocate() }
+    deinit {
+        scratch.deallocate()
+        remoteScratch.deallocate()
+    }
 
     func start() throws {
         // Idempotency guard: never overwrite live IDs (would orphan a tap/aggregate).
@@ -143,11 +153,13 @@ final class ProcessTapCapture {
     }
 
     func stop() {
+        endTones()
         if let proc = ioProcID, aggregateID != kAudioObjectUnknown {
             AudioDeviceStop(aggregateID, proc)
             AudioDeviceDestroyIOProcID(aggregateID, proc)
         }
         ioProcID = nil
+        tones = nil
         if aggregateID != kAudioObjectUnknown {
             AudioHardwareDestroyAggregateDevice(aggregateID)
             aggregateID = kAudioObjectUnknown
@@ -221,6 +233,9 @@ final class ProcessTapCapture {
         let fifo = self.fifo
         let scratch = self.scratch
         let scratchFrames = self.scratchFrames
+        let remote = self.remoteScratch
+        let tones = LiveTones(sampleRate: sampleRate)
+        self.tones = tones
 
         var proc: AudioDeviceIOProcID?
         let createStatus = AudioDeviceCreateIOProcIDWithBlock(&proc, aggregateID, nil) {
@@ -274,8 +289,10 @@ final class ProcessTapCapture {
                 }
             }
             meter.observe(peak)
+            let injecting = tones.render(local: scratch, remote: remote, frames: producedFrames)
             ring.write(interleaved: scratch, frames: producedFrames)
-            fifo?.feed(interleaved: scratch, frames: producedFrames)
+            fifo?.feed(interleaved: injecting ? remote : scratch, frames: producedFrames)
+            if injecting { tones.didSubmit() }
         }
         guard createStatus == noErr, let proc else { throw CaptureError.ioProcFailed(createStatus) }
         ioProcID = proc

@@ -10,8 +10,12 @@ samples and personal device details out of public issues.
   Core Audio process tap targeting Apple Music. The app handles samples in
   memory and sends them to local outputs and, when enabled, an OwnTone FIFO.
   The project does not save audio recordings.
+- Auto tune requests microphone access only when you start a measurement.
+  It compares three pairs of short test tones in memory (about 9 seconds,
+  12-second capture cap). The mic signal is never played, written to disk
+  or transmitted. The selected delay is stored in local preferences.
 - The optional Music output check requests Automation consent. It reads the
-  current AirPlay selection. It does not change Music's output devices.
+  current AirPlay selection and matches device types by address in memory. It does not change Music's output devices.
 - Preferences are stored locally. Treat device names and diagnostics as
   private when sharing bug reports.
 

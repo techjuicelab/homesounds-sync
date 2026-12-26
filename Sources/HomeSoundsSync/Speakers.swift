@@ -63,10 +63,18 @@ struct Speakers: View {
     private func airRow(_ output: OwnToneClient.Output) -> some View {
         let isOn = studio.air.desired.contains(output.id)
         let active = studio.air.activeIDs.contains(output.id) && studio.streaming
+        let kind = MusicRoute.kind(for: output.id)
+        let symbol = switch kind {
+        case .homePod: "homepod.fill"
+        case .appleTV: "appletv"
+        case .tv: "tv"
+        case nil: "airplayaudio"
+        }
         let status = output.needsAuth ? t("페어링 필요", "Pairing required") :
-            active ? t("전송 중", "Sending") : output.type
-        return SpeakerCell(name: output.name, symbol: output.type.contains("TV") ? "appletv" : "homepod.fill",
-            detail: status, accent: .sea, focused: false, live: active,
+            active ? t("전송 중", "Sending") : nil
+        let detail = [kind?.rawValue ?? output.type, status].compactMap { $0 }.joined(separator: " · ")
+        return SpeakerCell(name: output.name, symbol: symbol,
+            detail: detail, accent: .sea, focused: false, live: active,
             enabled: Binding(get: { isOn }, set: { studio.chooseRemote(output.id, on: $0) }),
             gain: Binding(get: { Double(studio.air.volume(for: output.id)) },
                           set: { studio.air.setVolume(output.id, volume: Int($0)) }),

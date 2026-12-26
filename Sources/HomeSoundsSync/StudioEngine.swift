@@ -9,6 +9,9 @@ protocol StudioEngine: AnyObject {
     var captureFormatChanged: Bool { get }
     var captureSampleRate: Double { get }
     var onOutputLost: ((String) -> Void)? { get set }
+    func beginTones(louder: Bool) -> Bool
+    func endTones()
+    var tonesSent: Bool { get }
     func takePeak() -> Double
     func start(airPlay: Bool) throws
     func stop()

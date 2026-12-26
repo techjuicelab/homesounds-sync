@@ -4,7 +4,7 @@ import Observation
 @MainActor @Observable
 final class Studio {
     enum Panel: String, Identifiable {
-        case settings, setup
+        case settings, setup, calibration
         var id: String { rawValue }
     }
     var panel: Panel?
@@ -20,6 +20,7 @@ final class Studio {
     var focus: String = ""
     var musicOpen = false
     var route: MusicRoute = .unknown
+    var calibrating = false
     var running = false
     var active: Set<String> = []
     var streaming = false
@@ -69,6 +70,7 @@ final class Studio {
     var canStart: Bool { !localPicks.isEmpty || !remotePicks.isEmpty }
     var stateTitle: String {
         let t = language
+        if calibrating { return t("스피커 측정 중", "Measuring speakers") }
         if !running {
             if !canStart { return t("스피커를 선택하세요", "Choose your speakers") }
             return musicOpen ? t("동기화 준비 완료", "Ready to sync") : t("음악 앱을 열어 주세요", "Open Apple Music")
@@ -162,7 +164,22 @@ final class Studio {
                                   "Select only this Mac in Music, then start again."))
         }
     }
+    var tonesSent: Bool { engine.tonesSent }
+    func startLiveTones(uid: String, remote: String, baseline: Double, louder: Bool) -> Bool {
+        guard running, streaming, active == [uid], air.activeIDs == [remote],
+              !engine.captureFormatChanged, engine.beginTones(louder: louder) else { return false }
+        engine.setDelay(uid: uid, ms: baseline)
+        engine.setGain(uid: uid, g: min(1, tuning.gain(uid) / 100))
+        return true
+    }
+    func endLiveTones(uid: String) {
+        engine.endTones()
+        engine.setDelay(uid: uid, ms: tuning.delay(uid))
+        engine.setGain(uid: uid, g: tuning.gain(uid) / 100)
+    }
+
     func toggle() {
+        guard !calibrating, panel != .calibration else { return }
         if running { stop(); return }
         issue = nil
         refresh()

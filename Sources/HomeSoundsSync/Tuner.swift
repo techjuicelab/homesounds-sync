@@ -10,6 +10,9 @@ struct Tuner: View {
                     Text(t("싱크 조절", "Sync tuning")).font(.system(size: 18, weight: .bold))
                     Spacer()
                     if let d = studio.selectedDevice {
+                        Button { studio.panel = .calibration } label: {
+                            Label(t("자동 보정", "Auto tune"), systemImage: "mic")
+                        }.controlSize(.small).buttonStyle(.borderedProminent)
                         Menu {
                             ForEach([0, 500, 1000, 1500, 1800, 2000, 2500], id: \.self) { n in
                                 Button("\(n) ms") { studio.delay(Double(n), for: d.uid) }

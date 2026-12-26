@@ -85,7 +85,7 @@ struct Options: View {
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Divider()
             HStack {
-                Text("HomeSounds Sync 1.0.0").fontWeight(.medium)
+                Text("HomeSounds Sync 1.1.0").fontWeight(.medium)
                 Spacer()
                 if let checkUpdates {
                     Button(t("업데이트 확인", "Check for updates")) { dismiss(); checkUpdates() }

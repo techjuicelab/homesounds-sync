@@ -15,11 +15,13 @@
     <key>CFBundleIconFile</key>
     <string>AppIcon</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.0.0</string>
+    <string>1.1.0</string>
     <key>CFBundleVersion</key>
-    <string>3</string>
+    <string>6</string>
     <key>LSMinimumSystemVersion</key>
     <string>15.0</string>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>Measure speaker timing during calibration. Microphone samples stay in memory for analysis and are never saved. 스피커 간 시간차를 측정하는 동안에만 마이크를 사용합니다. 소리는 메모리에서 분석하며 저장하지 않습니다.</string>
     <key>NSAppleEventsUsageDescription</key>
     <string>Check whether Music is sending directly to an AirPlay speaker. Music에서 AirPlay 스피커가 동시에 선택됐는지 확인합니다.</string>
     <key>NSAudioCaptureUsageDescription</key>

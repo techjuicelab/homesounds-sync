@@ -1,10 +1,10 @@
-# HomeSounds Sync 1.0
+# HomeSounds Sync 1.1
 
 [한국어](#한국어) · [English](#english) · [Contributing](CONTRIBUTING.md) · [Releases](RELEASE.md) · [Privacy](SECURITY.md)
 
 ## 한국어
 
-Mac과 HomePod에서 같은 곡을 틀었을 때 박자가 두 번 들리면, Mac 스피커마다 지연을 조절해 한 박자로 맞출 수 있습니다. 음악 감상용 macOS 앱입니다. 스피커가 실제로 울리는 시각은 귀로 비교합니다.
+Mac과 HomePod에서 같은 곡을 틀었을 때 박자가 두 번 들리면, Mac 스피커마다 지연을 조절해 한 박자로 맞출 수 있습니다. 음악 감상용 macOS 앱입니다. 기준음과 마이크로 자동 보정하거나 귀로 비교해 맞춥니다.
 
 ![스피커 선택과 A/B 비교 화면. 기기와 신호는 예시입니다.](site/studio-ko.png)
 
@@ -17,6 +17,12 @@ Mac과 HomePod에서 같은 곡을 틀었을 때 박자가 두 번 들리면, Ma
 5. A를 기준으로 맞춘 다음 처음 B를 누르면 A 값이 복사됩니다. B를 바꾼 후 번갈아 비교하세요. 두 값과 마지막 선택은 스피커별로 저장됩니다. 기존 v0.2 로컬 지연값은 A에 유지됩니다.
 
 ⌘↩로 시작·중지하고 ⌘R로 기기를 새로고침합니다. 메뉴 막대의 파형 아이콘에서 믹서를 다시 열거나 선택한 로컬 출력을 ±5 ms 조절할 수 있습니다. 설정(⌘,)에서 언어와 신호 정보를 확인합니다.
+
+### 자동 보정
+
+음악을 일시 정지하세요. 동기화 중이라면 연결을 유지한 채로 측정하는 것을 권합니다. Mac 출력 하나와 AirPlay 출력 하나만 켠 뒤 **자동 보정 → 측정 시작**을 누르세요. 평소 듣는 위치에 기본 마이크를 두고 권한을 허용합니다. 두 스피커에서 약 9초 동안 서로 다른 짧은 기준음이 세 번씩 재생됩니다. 소리가 작을 때는 **기준음만 더 크게**를 켜고 다시 측정하세요. 음성용 소음 제거가 강한 마이크는 기준음을 걸러낼 수 있습니다.
+
+측정은 이 Mac에서 처리합니다. 마이크 소리는 저장하거나 전송하지 않습니다. 세 쌍의 시간차가 8 ms 이내로 일치하고 계산한 값이 0~4,000 ms이면 B를 덮어쓰고 선택합니다. A는 유지됩니다. 실패하거나 취소하면 지연값이 바뀌지 않습니다. 마이크 위치와 AirPlay 버퍼에 따라 재생 시 오차가 남을 수 있습니다. 동기화가 꺼져 있었다면 시작하고, 음악을 다시 재생하세요.
 
 ### 설치와 개발
 
@@ -35,11 +41,11 @@ ZIP에는 OwnTone이 포함되지 않습니다. v0.2.0 ZIP은 이전 앱입니�
 
 - **입력 미터가 움직이지 않으면** Music의 재생과 Mac 단독 출력, 시스템 설정의 오디오 녹음 권한을 확인하세요. 일시정지나 무음 구간에서도 미터가 멈출 수 있습니다.
 - **AirPlay가 연결되지 않으면** 같은 네트워크에서 OwnTone이 실행 중인지, 페어링이 필요한지 확인하세요. 앱에서 선택하지 않은 출력이 OwnTone에 켜져 있으면 전송을 보류합니다. 외부 변경은 약 3초 간격으로 조회합니다. 전송 표시는 Mac의 파이프 쓰기 상태이며 실제 스피커 재생 시점은 측정하지 않습니다.
-- **장치를 바꾸거나 긴 시간 뒤 어긋나면** 동기화를 중지했다가 다시 켜고 값을 조절하세요. 자동 음향 측정과 장시간의 기기별 시계 오차 보정은 지원하지 않습니다. 영상 통화처럼 지연 자체를 줄여야 하는 용도에는 적합하지 않습니다.
+- **장치를 바꾸거나 긴 시간 뒤 어긋나면** 동기화를 중지했다가 다시 켜고 값을 조절하세요. 자동 보정은 한 번씩 측정하며 장시간의 기기별 시계 오차를 계속 추적하지 않습니다. 영상 통화처럼 지연 자체를 줄여야 하는 용도에는 적합하지 않습니다.
 
 ## English
 
-HomeSounds Sync plays Apple Music through local Mac speakers and HomePod together. Tune the local delay by ear from your listening position. AirPlay buffering adds latency to playback.
+HomeSounds Sync plays Apple Music through local Mac speakers and HomePod together. Measure the local delay with a microphone or tune by ear. AirPlay buffering adds latency to playback.
 
 ![HomeSounds Sync with example devices, A/B slots and signal levels](site/studio-en.png)
 
@@ -52,6 +58,12 @@ HomeSounds Sync plays Apple Music through local Mac speakers and HomePod togethe
 5. The first switch to B copies A. Adjust B and switch between the two values to compare. The app remembers both values, the active slot, local volume and speaker selection. Existing v0.2 local delays become A.
 
 Use Command-Return to toggle sync, Command-R to refresh and Command-comma for language and signal status. The menu bar offers quick access and 5 ms adjustments.
+
+### Auto tune
+
+Pause Music and enable one local and one AirPlay speaker. Keep sync running to measure the current connection, then choose **Auto tune → Measure**. Place the default mic at your listening position and grant microphone access. Each speaker plays three short sweeps over about nine seconds. Use **Louder test tones** if needed. A microphone with voice isolation may suppress the sweeps.
+
+On-device matched filters compare acoustic arrival times. Microphone audio stays in memory. Three consistent offsets within an 8 ms spread and a result of 0–4,000 ms replace and activate B. A is preserved. Cancellation and inconclusive measurements leave both slots unchanged. Start sync if needed and resume Music. Variations in AirPlay buffering or mic position can still require fine tuning.
 
 ### Build and setup
 
@@ -70,7 +82,7 @@ The app ZIP and Sparkle updates do not include OwnTone. The v0.2.0 download pred
 
 Music → Core Audio process tap → shared delay buffer with a reader for each Mac output. A separate worker converts the captured signal to 48 kHz stereo PCM16 and writes it to OwnTone for AirPlay. Local-only playback needs no server. The input meter reports signal peaks. A sending indicator requires confirmed selection and recent pipe writes. The app checks for changes made by other controllers roughly every three seconds and withholds the feed if other outputs are detected.
 
-If the meter stays still, check playback, macOS recording permission and Music’s output selection. If an AirPlay device is missing, check the local server, pairing and network. Device changes and long sessions can require retuning. The app does not measure acoustic arrival times or automatically compensate for clock drift. It is designed for music listening.
+If the meter stays still, check playback, macOS recording permission and Music’s output selection. If an AirPlay device is missing, check the local server, pairing and network. Device changes and long sessions can require retuning. Auto tune measures a single session and does not continuously compensate for clock drift. It is designed for music listening.
 
 ### Service removal
 

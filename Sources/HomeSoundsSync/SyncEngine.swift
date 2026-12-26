@@ -65,6 +65,18 @@ final class SyncEngine {
     /// Recent successful FIFO writes. Receiver selection is checked separately.
     var fifoConnected: Bool { fifo.connected }
 
+    func beginTones(louder: Bool) -> Bool {
+        guard running, !outputs.isEmpty, fifo.enabled else { return false }
+        return capture.beginTones(louder: louder)
+    }
+
+    func endTones() {
+        capture.endTones()
+        ring.discardHistory()
+    }
+
+    var tonesSent: Bool { capture.tonesSent }
+
     /// Normalized pre-fader peak since the previous poll.
     func takePeak() -> Double { capture.takePeak() }
 

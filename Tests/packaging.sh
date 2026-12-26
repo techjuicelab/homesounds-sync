@@ -36,6 +36,34 @@ with TemporaryDirectory() as directory:
   bool v6_enabled = cfg_getbool(cfg_getsec(cfg, "general"), "ipv6");
 ''')
     (src / 'ptpd.c').write_text('if (bind_address && strcmp(bind_address, "::") == 0)\n')
+    (src / 'inputs').mkdir()
+    pipe = src / 'inputs/pipe.c'
+    # Simulate the synchronous OwnTone call chain. The source snapshots the
+    # autostart flag during setup and uses that snapshot when the writer closes.
+    pipe.write_text('''
+struct stream { int id, is_autostarted; };
+static int pipe_autostart_id, fail_start;
+static struct stream input;
+static int player_playback_start_byid(int id) {
+  struct stream *pipe = &input;
+  struct stream *source = &input;
+  if (fail_start)
+    return -1;
+  source->id = id;
+  pipe->is_autostarted = (source->id == pipe_autostart_id);
+  return 0;
+}
+static void pipe_read_cb(struct stream *pipe) {
+  int ret;
+  ret = player_playback_start_byid(pipe->id);
+  if (ret < 0)
+    {
+      return;
+    }
+
+  pipe_autostart_id = pipe->id;
+}
+''')
     prepare(root, path)
     out = (root / 'homesounds.conf').read_text()
     for required in ['trusted_networks = { "localhost" }', 'bind_address = "127.0.0.1"',
@@ -48,7 +76,7 @@ with TemporaryDirectory() as directory:
     # Compile the actual generated C branch in isolation. No socket is opened.
     patch = (src / 'misc.c').read_text().split('\n', 2)[2]
     check = root / 'check.c'
-    check.write_text('''
+    check.write_text(pipe.read_text() + '''
 #include <assert.h>
 #include <string.h>
 #include <sys/socket.h>
@@ -58,6 +86,19 @@ static int uses_lan(int type, const char *log_service_name) {
   return bind_address == NULL;
 }
 int main(void) {
+    struct stream watched = { .id = 42 };
+    for (int run = 0; run < 2; run++) {
+        pipe_read_cb(&watched);
+        assert(input.is_autostarted); // EOF follows the autostop branch
+        pipe_autostart_id = 0; // pipe_watch_reset after EOF
+        input.is_autostarted = 0;
+    }
+    fail_start = 1;
+    pipe_read_cb(&watched);
+    assert(pipe_autostart_id == 0);
+    fail_start = 0;
+    assert(player_playback_start_byid(watched.id) == 0);
+    assert(!input.is_autostarted); // manual playback waits for more data
     assert(!uses_lan(SOCK_STREAM, "httpd"));
     assert(!uses_lan(SOCK_STREAM, "AirPlay timing"));
     assert(!uses_lan(SOCK_DGRAM, "unrelated"));
