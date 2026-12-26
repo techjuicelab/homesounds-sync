@@ -1,4 +1,4 @@
-# HomeSounds Sync 1.2
+# HomeSounds Sync 1.2.0
 
 [한국어](#한국어) · [English](#english) · [Contributing](CONTRIBUTING.md) · [Releases](RELEASE.md) · [Privacy](SECURITY.md)
 
@@ -34,7 +34,7 @@ Mac 출력 하나와 AirPlay 출력 하나를 선택하고 마이크를 듣는 �
 
 ### 설치와 개발
 
-이 저장소의 v1 소스 폴더에서 실행합니다. macOS 15 이상과 Swift 6가 포함된 Xcode 명령줄 도구가 필요합니다. OwnTone 설치에는 Homebrew와 Python 3도 필요합니다. **아래 명령 중 목적에 맞는 하나를 선택합니다.**
+[1.2.0 소스 ZIP](https://github.com/techjuicelab/homesounds-sync/archive/refs/tags/v1.2.0.zip)을 풀고 해당 폴더에서 실행합니다. 이번 릴리스는 소스로 배포하며 공증된 앱이나 자동 업데이트는 제공하지 않습니다. macOS 15 이상과 Swift 6가 포함된 Xcode 명령줄 도구가 필요합니다. OwnTone 설치에는 Homebrew와 Python 3도 필요합니다. **아래 명령 중 목적에 맞는 하나를 선택합니다.**
 
 | 목적 | 명령 | 동작 |
 | --- | --- | --- |
@@ -43,7 +43,7 @@ Mac 출력 하나와 AirPlay 출력 하나를 선택하고 마이크를 듣는 �
 | v1 앱이 이미 있는 경우 | `./setup.sh --backend-only` | OwnTone만 설치하거나 갱신합니다. |
 | 앱만 교체 | `./build.sh --install` | /Applications 또는 사용자 Applications에 앱을 설치합니다. |
 
-ZIP에는 OwnTone이 포함되지 않습니다. v0.2.0 ZIP은 이전 앱입니다. 앱 자동 업데이트는 OwnTone을 갱신하지 않습니다. 이전 설치에서 온 경우 송신기 설정은 `~/owntone_data/backup.*`에 백업되며 사용자 설정은 다시 확인해야 합니다. 이번 버전은 OwnTone의 기본 페어링 절차를 사용합니다.
+앱 ZIP에는 OwnTone이 포함되지 않습니다. v0.2.0 ZIP은 이전 앱입니다. 앱 자동 업데이트는 OwnTone을 갱신하지 않습니다. 이전 설치에서 온 경우 송신기 설정은 `~/owntone_data/backup.*`에 백업되며 사용자 설정은 다시 확인해야 합니다. 이번 버전은 OwnTone의 기본 페어링 절차를 사용합니다.
 
 ### 소리가 나오지 않을 때
 
@@ -83,7 +83,7 @@ On repeat rounds the AirPlay sweep starts 250 ms later to separate nearly simult
 
 ### Build and setup
 
-Use macOS 15 or later and Xcode Command Line Tools with Swift 6. Homebrew and Python 3 are required to install the backend. From the v1 checkout, choose one command.
+Use macOS 15 or later and Xcode Command Line Tools with Swift 6. Homebrew and Python 3 are required to install the backend. Extract the [1.2.0 source ZIP](https://github.com/techjuicelab/homesounds-sync/archive/refs/tags/v1.2.0.zip) and run one command in the extracted folder. This source release does not include a notarized app or an automatic update.
 
 | Goal | Command |
 | --- | --- |
