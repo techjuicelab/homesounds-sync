@@ -1,48 +1,32 @@
 # Contributing
 
-Thanks for your interest! HomeSounds Sync is a small, free tool — issues, working
-device combinations, and PRs are all welcome.
+Reports of working device combinations, reproducible issues and patches
+are welcome. Please mention macOS, speaker model, firmware, audio route and
+HomeSounds Sync version. Omit private device names and network addresses.
 
-## Requirements
+## Local development
 
-- macOS 15.0+ (Sequoia)
-- Xcode Command Line Tools (`swift`, `clang`)
-- Homebrew (for the OwnTone side, via `setup.sh`)
-
-## Build & run
+Use macOS 15 or later and Swift 6 with the Xcode Command Line Tools.
 
 ```bash
-./build.sh          # SwiftPM release build + .app bundle, installed to /Applications
-open -a HomeSoundsSync
+swift build -c release
+bash Tests/run.sh
+HSS_OFFLINE=1 CODESIGN_IDENTITY=- ./build.sh
 ```
 
-OwnTone (the AirPlay 2 sender) is set up separately:
+The last command creates a local app bundle. It does not install the app
+or start a service. See [release instructions](RELEASE.md) for packaging,
+installation, optional Sparkle and the separate OwnTone backend.
 
-```bash
-./setup.sh          # builds patched OwnTone, configures it loopback-only, registers a LaunchAgent
-```
+The offline tests use synthetic audio and fixtures. They do not establish
+hardware compatibility. Call out separately any actual listening, pairing,
+speaker reconnection, recording permissions and OS versions tested.
+For installer changes also check `bash Tests/packaging.sh` and run ShellCheck.
 
-## Tests
+## Code conventions
 
-The delay ring buffer (single-producer / multi-reader) has a standalone test:
-
-```bash
-mkdir -p /tmp/rt && cp Tests/ringtest.swift /tmp/rt/main.swift && cp Sources/HomeSoundsSync/RingBuffer.swift /tmp/rt/
-swiftc -O /tmp/rt/main.swift /tmp/rt/RingBuffer.swift -o /tmp/ringtest && /tmp/ringtest
-```
-
-CI runs `swift build`, this test, `git diff --check`, and `shellcheck` on the
-shell scripts. Please make sure those pass.
-
-## Style
-
-- Match the surrounding code (naming, comment density, idioms).
-- Real-time code (render/IOProc callbacks) must not allocate, lock, or do I/O.
-- Keep user-facing strings in `Localization.swift` (English + Korean).
-- No trailing whitespace.
-
-## Scope
-
-This project deliberately stays minimal: capture Apple Music, delay local
-speakers, and drive OwnTone for HomePod. Large new dependencies or features
-outside that core are unlikely to be merged — open an issue to discuss first.
+- Follow nearby Swift naming and formatting.
+- Keep render and capture callbacks free of allocations, locks and file I/O.
+- Provide English and Korean user-facing text and accessible labels.
+- Include a regression test when fixing playback or routing behavior.
+- Check `git diff --check` before submitting.

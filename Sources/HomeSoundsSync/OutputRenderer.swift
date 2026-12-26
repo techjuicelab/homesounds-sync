@@ -40,7 +40,7 @@ final class OutputRenderer {
 
     /// Software volume for the local output, 0…1.5 (×1000, atomic).
     private let gainMilli = Atomic<Int>(1000)
-    func setGain(_ g: Double) { gainMilli.store(Int(max(0, min(1.5, g)) * 1000), ordering: .releasing) }
+    func setGain(_ g: Double) { gainMilli.store(Int(max(0, min(1.5, g.isFinite ? g : 0)) * 1000), ordering: .releasing) }
 
     /// Invoked on the main queue if the bound output device disappears mid-playback.
     var onDeviceLost: (() -> Void)?
@@ -52,16 +52,12 @@ final class OutputRenderer {
     private var listenerDeviceID = AudioObjectID(kAudioObjectUnknown)
     private var deviceAliveListener: AudioObjectPropertyListenerBlock?
 
-    // Diagnostics (render thread, throttled ~1/s).
-    private var dbgAccum = 0
-    private var dbgPeak: Float = 0
-
     init(ring: DelayRingBuffer) {
         self.reader = DelayReader(ring: ring)
     }
 
     func setDelayMs(_ ms: Double) {
-        let frames = Int64(ms / 1000.0 * inputSampleRate)
+        let frames = Int64((min(20_000, max(0, ms.isFinite ? ms : 0)) / 1000 * inputSampleRate).rounded())
         // Defend the buffer invariant regardless of caller, capture rate, or a
         // restored value: keep the read window strictly inside the buffer so it
         // can never alias the producer's write region (which would play garbage).
@@ -198,7 +194,7 @@ final class OutputRenderer {
     fileprivate func render(_ ioData: UnsafeMutablePointer<AudioBufferList>?, frames: Int) {
         guard let ioData else { return }
         let list = UnsafeMutableAudioBufferListPointer(ioData)
-        guard list.count > 0, let data = list[0].mData else { return }
+        guard list.count > 0, Int(list[0].mDataByteSize) >= frames * 8, let data = list[0].mData else { return }
         let dst = data.assumingMemoryBound(to: Float.self)
         let delay = Int(delayFrames.load(ordering: .acquiring))
         reader.read(into: dst, frames: frames, delayFrames: delay, resyncThreshold: resyncThreshold)
@@ -212,17 +208,6 @@ final class OutputRenderer {
                 if v > 1 { v = 1 } else if v < -1 { v = -1 }
                 dst[i] = v
             }
-        }
-
-        var peak: Float = 0
-        let n = frames * 2
-        for i in 0..<n { let a = abs(dst[i]); if a > peak { peak = a } }
-        dbgAccum += frames
-        if peak > dbgPeak { dbgPeak = peak }
-        if dbgAccum >= Int(inputSampleRate) {
-            DBG.log("[HSS] output rendering: ~\(dbgAccum) frames/s, peak=\(String(format: "%.4f", dbgPeak)), delay=\(delay)")
-            dbgAccum = 0
-            dbgPeak = 0
         }
     }
 }

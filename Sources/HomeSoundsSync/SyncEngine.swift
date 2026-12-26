@@ -56,23 +56,38 @@ final class SyncEngine {
 
     /// Capture sample rate (valid after `start()`); local outputs render at this rate.
     var captureSampleRate: Double { capture.sampleRate }
+    var captureFormatChanged: Bool { running && capture.formatChanged }
 
     var activeOutputUIDs: [String] { Array(outputs.keys) }
     func hasOutput(uid: String) -> Bool { outputs[uid] != nil }
 
-    /// Master start: bring up the capture tap and the AirPlay (FIFO) feed. Local
-    /// outputs are attached separately via `addOutput`, so the engine can run with
-    /// AirPlay only, local only, or both.
-    func start() throws {
+    var airPlayEnabled: Bool { fifo.enabled }
+    /// Recent successful FIFO writes. Receiver selection is checked separately.
+    var fifoConnected: Bool { fifo.connected }
+
+    /// Normalized pre-fader peak since the previous poll.
+    func takePeak() -> Double { capture.takePeak() }
+
+    func start(airPlay: Bool = true) throws {
         guard !running else { return }
-        fifo.start()
+        ring.resetSession()
+        try capture.start()
+        running = true
         do {
-            try capture.start()
+            try setAirPlayEnabled(airPlay)
         } catch {
-            fifo.stop()
+            stop() // release the muted process tap if conversion setup failed
             throw error
         }
-        running = true
+    }
+
+    func setAirPlayEnabled(_ enabled: Bool) throws {
+        guard running, enabled != airPlayEnabled else { return }
+        if enabled {
+            try fifo.start(inputSampleRate: capture.sampleRate)
+        } else {
+            fifo.stop()
+        }
     }
 
     func stop() {
@@ -91,8 +106,8 @@ final class SyncEngine {
         guard running, outputs[uid] == nil else { return }
         let renderer = OutputRenderer(ring: ring)
         renderer.onDeviceLost = { [weak self] in self?.handleOutputLost(uid) }
-        try renderer.start(deviceID: deviceID, inputSampleRate: capture.sampleRate, delayMs: delayMs)
         renderer.setGain(gain)
+        try renderer.start(deviceID: deviceID, inputSampleRate: capture.sampleRate, delayMs: delayMs)
         outputs[uid] = renderer
     }
 

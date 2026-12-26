@@ -1,37 +1,40 @@
-# Security Policy
+# Security and privacy
 
-## Reporting a vulnerability
+Send sensitive reports privately to the maintainer, TechJuicelab. Include
+the version or commit and steps to reproduce. Keep credentials, audio
+samples and personal device details out of public issues.
 
-Please open a GitHub issue, or for sensitive reports email the maintainer
-(TechJuicelab). Include steps to reproduce and the affected version/commit.
+## Permissions and data
 
-## Security model & hardening
+- HomeSounds Sync requests macOS System Audio Recording permission for a
+  Core Audio process tap targeting Apple Music. The app handles samples in
+  memory and sends them to local outputs and, when enabled, an OwnTone FIFO.
+  The project does not save audio recordings.
+- The optional Music output check requests Automation consent. It reads the
+  current AirPlay selection. It does not change Music's output devices.
+- Preferences are stored locally. Treat device names and diagnostics as
+  private when sharing bug reports.
 
-HomeSounds Sync captures Apple Music's audio locally and drives OwnTone (a
-separate process) to send it to AirPlay speakers. Notable points:
+## Local services
 
-- **OwnTone is bound to loopback.** `setup.sh` sets `bind_address = "127.0.0.1"`
-  and `trusted_networks = { "localhost" }`, so OwnTone's web UI/API on port 3689
-  is reachable only from this Mac. If you customize `owntone.conf`, keep it
-  loopback-only unless you understand the exposure.
-- **HomePod transient pairing.** `setup.sh` patches OwnTone to use transient
-  pairing (no PIN). Access is then governed by the HomePod's "Speakers & TV
-  Access" setting. Use **"Same Network"** (recommended) on a trusted network;
-  avoid **"Everyone"**. See the README "HomePod Pairing Patch" section.
-- **System audio recording.** The app uses a Core Audio process tap, gated by the
-  macOS TCC consent prompt ("System Audio Recording"). It records only Apple
-  Music's process audio and never writes it to disk; audio stays in memory and is
-  sent to the FIFO/local outputs in real time.
-- **Supply chain.** `setup.sh` pins OwnTone/libinotify versions and verifies their
-  SHA-256 before building, and aborts if the HomePod pairing patch fails to apply.
-- **No telemetry.** The only network calls are the localhost OwnTone API, the
-  AirPlay traffic OwnTone itself generates, and — when `build.sh` embedded
-  Sparkle — the update check: a daily (or **Check for Updates…**) fetch of this
-  repository's `appcast.xml` from raw.githubusercontent.com, plus the update
-  download itself.
-
-## Distribution
-
-Released builds should be signed with a Developer ID, use the Hardened Runtime,
-and be notarized + stapled (see `RELEASE.md`). Ad-hoc builds from `build.sh` are
-for local use only.
+- OwnTone is a separate, per-user login service. The installer prepares a
+  dedicated configuration from the pinned upstream template, aborts on
+  unexpected settings and restricts the web API to 127.0.0.1 on port 3689.
+  It pins the WebSocket listener to lo0 on port 3688, disables cross-origin
+  API access and MPD, and checks the service's listening addresses and
+  API response after registration. The installer stops the service if
+  those checks fail. The API trusts localhost, so other processes on this
+  Mac may be able to control it.
+- AirPlay discovery and speaker traffic require LAN connectivity. OwnTone
+  29.4 shares a bind setting across management and speaker services.
+  `tools/prepare_owntone.py` restores the upstream network default for
+  AirPlay and RAOP UDP timing/control sockets and the PTP clock service.
+  This allows speaker timing packets on network interfaces. Use a trusted
+  network. HomeSounds Sync leaves upstream pairing and PIN checks intact.
+- The installer validates SHA-256 hashes of OwnTone and libinotify-kqueue.
+  It stores configuration backups in `~/owntone_data/backup.*`. These
+  backups may contain sensitive custom settings. Keep them private.
+- Sparkle-enabled builds check the repository's appcast and fetch update
+  assets from GitHub. The embedded public key verifies update signatures.
+  Only supply a separately verified framework via `SPARKLE_DIR`.
+  See [release instructions](RELEASE.md) for signing and notarization.

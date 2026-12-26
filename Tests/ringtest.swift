@@ -86,7 +86,13 @@ let maxBeforeResume = absWrite - 1   // highest valid index produced so far
 
 // ── Test D: producer resumes → fresh audio, delay re-established ────
 var lastD: [Float] = []
-for _ in 0..<40 { produce(block); lastD = render(delay: 4096) }
+var replayed = 0
+for _ in 0..<40 {
+    produce(block)
+    lastD = render(delay: 4096)
+    replayed += lastD.filter { $0 != 0 && $0 <= Float(maxBeforeResume) }.count
+}
+check("D no stale samples in ANY resumed block", replayed == 0, "stale=\(replayed)")
 check("D resumes with audio", !isSilent(lastD))
 check("D plays FRESH frames (not replayed old)", Int(lastD.first!) > maxBeforeResume,
       "first=\(Int(lastD.first!)) maxOld=\(maxBeforeResume)")
@@ -131,6 +137,34 @@ check("F reader1 delay ≈ 4096", abs(dF1 - 4096) <= block, "d1=\(dF1)")
 check("F reader2 delay ≈ 12000", abs(dF2 - 12000) <= block, "d2=\(dF2)")
 check("F readers independent (different positions)", Int(f1.last!) > Int(f2.last!),
       "r1=\(Int(f1.last!)) r2=\(Int(f2.last!))")
+
+// A new session must never hear the previous song, even at long delays.
+ring.resetSession()
+let restarted = DelayReader(ring: ring)
+let oldLimit = absWrite
+var staleFrames = 0
+var heardFresh = false
+for _ in 0..<220 {
+    produce(block)
+    let audio = renderWith(restarted, delay: 96_000)
+    staleFrames += audio.filter { $0 != 0 && $0 < Float(oldLimit) }.count
+    if audio.contains(where: { $0 >= Float(oldLimit) }) { heardFresh = true }
+}
+check("G 2s restart without previous audio", staleFrames == 0 && heardFresh)
+
+// Resyncing while starved must not resurrect earlier samples, even
+// when the new delay is shorter than the old one.
+for _ in 0..<200 { _ = renderWith(restarted, delay: 96_000) }
+let freshStart = absWrite
+restarted.requestResync()
+var freshOnly = true
+for _ in 0..<200 {
+    produce(block)
+    let audio = renderWith(restarted, delay: 84_000)
+    if audio.contains(where: { $0 != 0 && $0 < Float(freshStart) }) { freshOnly = false }
+}
+check("H long stall and retune skip every stale frame",
+      freshOnly && !isSilent(renderWith(restarted, delay: 84_000)))
 
 print(failures == 0 ? "\nALL TESTS PASSED" : "\n\(failures) TEST(S) FAILED")
 exit(failures == 0 ? 0 : 1)

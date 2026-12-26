@@ -15,11 +15,13 @@
     <key>CFBundleIconFile</key>
     <string>AppIcon</string>
     <key>CFBundleShortVersionString</key>
-    <string>0.2.0</string>
+    <string>1.0.0</string>
     <key>CFBundleVersion</key>
-    <string>2</string>
+    <string>3</string>
     <key>LSMinimumSystemVersion</key>
     <string>15.0</string>
+    <key>NSAppleEventsUsageDescription</key>
+    <string>Check whether Music is sending directly to an AirPlay speaker. Music에서 AirPlay 스피커가 동시에 선택됐는지 확인합니다.</string>
     <key>NSAudioCaptureUsageDescription</key>
     <string>HomeSounds Sync needs system audio recording permission to capture Apple Music and sync local speakers with HomePod/AirPlay speakers. Apple Music의 소리를 캡처해 로컬 스피커와 HomePod/AirPlay 스피커를 동기화하기 위해 사용됩니다.</string>
     <!-- Sparkle. SUPublicEDKey is what makes an update trustworthy: Sparkle

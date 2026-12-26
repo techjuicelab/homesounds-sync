@@ -21,7 +21,7 @@ final class DelayRingBuffer {
     let storage: UnsafeMutablePointer<Float>
     let storageCount: Int
 
-    /// Absolute count of frames written so far (monotonically increasing).
+    /// Absolute frame count, monotonically increasing within a session.
     /// Published with release ordering so consumers see the audio data first.
     let writeFrame = Atomic<Int64>(0)
 
@@ -37,6 +37,12 @@ final class DelayRingBuffer {
     /// Newest absolute frame index written by the producer. Used to detect
     /// whether capture is actually flowing (e.g. audio-recording permission).
     var framesWritten: Int64 { writeFrame.load(ordering: .acquiring) }
+
+    /// Call with capture and all readers stopped, before attaching a new set.
+    /// Storage needn't be cleared: a new reader cannot address unpublished data.
+    func resetSession() {
+        writeFrame.store(0, ordering: .releasing)
+    }
 
     /// Producer: append `frames` interleaved-stereo samples (L,R,L,R …).
     func write(interleaved src: UnsafePointer<Float>, frames: Int) {
@@ -75,9 +81,8 @@ final class DelayReader {
     /// Consumer-owned read cursor (absolute frame index). Render-thread only.
     private var readFrame: Int64 = 0
     private var primed = false
-    /// Snapshot of the write head from the previous render, used to tell a
-    /// resumed producer ("advanced") apart from a frozen one ("underrun").
-    private var lastW: Int64 = 0
+    /// Once a stall exhausts our history, no older frame is eligible again.
+    private var firstFreshFrame: Int64 = 0
 
     init(ring: DelayRingBuffer) { self.ring = ring }
 
@@ -92,19 +97,9 @@ final class DelayReader {
     /// Consumer: render `frames` interleaved-stereo samples that are `delayFrames`
     /// behind the newest write. Emits silence until enough audio has accumulated.
     ///
-    /// Correctness guarantees (unchanged from the single-reader design — each
-    /// reader is independent):
-    /// - The effective delay is floored to one render block, so the read window
-    ///   `[readFrame, readFrame+frames)` always sits behind the write head — a
-    ///   delay of 0 (or any sub-block value) can never silence the output.
-    /// - Resync is forward-only: if the consumer falls behind (or the producer
-    ///   jumps ahead) by more than `resyncThreshold`, the cursor skips forward to
-    ///   re-establish the delay. It is never snapped backward during steady play
-    ///   (which would replay a loop).
-    /// - On a producer underrun (write head frozen, e.g. Music quit) the cursor
-    ///   rides past the write head into clean silence; the delay is re-established
-    ///   ONLY once the producer is observed advancing again, so a frozen producer
-    ///   can never trigger a replay loop.
+    /// Keep a one-block minimum delay. Only explicit delay changes can move a
+    /// primed cursor backwards. On underrun, rebuild the entire delay window
+    /// using fresh input before resuming, even if the slider changes meanwhile.
     func read(into dst: UnsafeMutablePointer<Float>, frames: Int, delayFrames: Int, resyncThreshold: Int) {
         if resyncRequested.exchange(false, ordering: .acquiringAndReleasing) {
             primed = false
@@ -112,25 +107,16 @@ final class DelayReader {
 
         let cap = Int64(ring.capacityFrames)
         let w = ring.writeFrame.load(ordering: .acquiring)
-        let producerAdvanced = w > lastW
-        lastW = w
         let safeDelay = max(Int64(delayFrames), Int64(frames))   // never less than one block
         let target = w - safeDelay
 
         if !primed {
-            guard target > 0 else {
+            guard target >= firstFreshFrame else {
                 dst.update(repeating: 0, count: frames * 2)
                 return
             }
             readFrame = target
             primed = true
-        } else if readFrame >= w {
-            // Underrun region: re-establish the delay only if the producer is
-            // alive and moving. If it is frozen, hold position (silence) rather
-            // than snapping backward to old audio — that prevents a replay loop.
-            if producerAdvanced && target > 0 {
-                readFrame = target
-            }
         } else {
             // Steady play: forward-only correction if we fell too far behind.
             let drift = target - readFrame
@@ -152,12 +138,18 @@ final class DelayReader {
             }
         }
         readFrame += Int64(frames)
+        // A zero-delay reader legitimately ends at the write head each
+        // callback. Let the next read consume any partial block in that mode.
+        if readFrame > w || (readFrame == w && safeDelay > Int64(frames)) {
+            firstFreshFrame = w
+            primed = false
+        }
     }
 
     /// Called when this output stops so the next start re-primes the delay window.
     func resetPrime() {
         primed = false
         readFrame = 0
-        lastW = 0
+        firstFreshFrame = 0
     }
 }

@@ -29,7 +29,12 @@ struct AudioDevices {
         }
 
         return ids.compactMap { id in
-            guard hasOutputChannels(id) else { return nil }
+            var transport: UInt32 = 0
+            var length = UInt32(MemoryLayout<UInt32>.size)
+            var property = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyTransportType,
+                mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+            AudioObjectGetPropertyData(id, &property, 0, nil, &length, &transport)
+            guard transport != kAudioDeviceTransportTypeAirPlay, hasOutputChannels(id) else { return nil }
             return Device(id: id, name: name(of: id), uid: uid(of: id))
         }
     }

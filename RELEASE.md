@@ -1,76 +1,71 @@
 # Releasing HomeSounds Sync
 
-The default `./build.sh` produces an app signed with the local
-`TechJuice Local Code Signing` certificate if it is in your keychain, or
-**ad-hoc signed** otherwise, and installs it to `/Applications` (or
-`~/Applications`). Either is fine to run locally but Gatekeeper will block it for other users (`spctl` shows `rejected`).
-To distribute via GitHub Releases you need a Developer ID signature, the Hardened
-Runtime, and notarization.
+## Build locally
 
-## Prerequisites
+Run `./build.sh` from the repository root to build and verify
+`./HomeSoundsSync.app`. This creates a local package and leaves installed apps
+and LaunchServices alone. Signing defaults to ad hoc. To use an existing
+local signing identity, set `CODESIGN_IDENTITY` to its full name.
 
-- Apple Developer Program membership.
-- A **Developer ID Application** certificate in your login keychain.
-- A notarytool keychain profile (one-time):
+For an offline package, use `HSS_OFFLINE=1 CODESIGN_IDENTITY=- ./build.sh`.
+Sparkle is omitted in this mode unless you provide `SPARKLE_DIR` pointing to
+a trusted directory containing `Sparkle.framework`. The regular online build
+checks the pinned archive hash before extracting it and can build without the
+updater when the framework is unavailable. Verify that the framework is present
+before releasing a build intended to receive automatic updates.
 
-  ```bash
-  xcrun notarytool store-credentials homesounds-notary \
-    --apple-id "you@example.com" --team-id TEAMID --password <app-specific-password>
-  ```
+Use `./build.sh --install` only when you want to replace the app in
+`/Applications` or, if that directory is unwritable, `~/Applications`.
+Set `HOMESOUNDS_INSTALL_DIR` to override the destination. The command registers
+only that installed copy. Quit the existing app before replacing it.
 
-## Build, sign, notarize, staple
+## Sign and notarize a release
+
+Use your Developer ID Application certificate's **full common name** for
+`CODESIGN_IDENTITY` so the script enables Hardened Runtime, a trusted
+timestamp and the Apple Events entitlement for the optional Music check.
+The signing identity and a notarytool Keychain profile must already exist.
+If you override `ENTITLEMENTS`, include the capability from
+`Release.entitlements`.
+
+1. Confirm that the marketing version and build number in `Info.plist`
+   advance the previous release. Run `bash Tests/run.sh`.
+2. Sign, submit, staple and verify the package.
 
 ```bash
-# 1) Build + Developer ID sign + Hardened Runtime
 CODESIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" ./build.sh
-
-# 2) Zip and submit for notarization
-ditto -c -k --keepParent /Applications/HomeSoundsSync.app HomeSoundsSync.zip
-xcrun notarytool submit HomeSoundsSync.zip --keychain-profile homesounds-notary --wait
-
-# 3) Staple the ticket so it validates offline
-xcrun stapler staple /Applications/HomeSoundsSync.app
-
-# 4) Verify
-spctl -a -vvv --type execute /Applications/HomeSoundsSync.app   # should say: accepted, source=Notarized Developer ID
-codesign -dvvv --verbose=4 /Applications/HomeSoundsSync.app 2>&1 | grep -E "Authority|Runtime"
+test -d HomeSoundsSync.app/Contents/Frameworks/Sparkle.framework
+ditto -c -k --keepParent HomeSoundsSync.app HomeSoundsSync-submit.zip
+xcrun notarytool submit HomeSoundsSync-submit.zip --keychain-profile homesounds-notary --wait
+xcrun stapler staple HomeSoundsSync.app
+xcrun stapler validate HomeSoundsSync.app
+codesign --verify --deep --strict --verbose=2 HomeSoundsSync.app
+spctl -a -vvv --type execute HomeSoundsSync.app
 ```
 
-Then zip the stapled `.app` again for the GitHub Release asset.
+3. Require a successful notarization result and Gatekeeper acceptance.
+   Package the stapled bundle with `ditto -c -k --keepParent HomeSoundsSync.app HomeSoundsSync-VERSION.zip`.
+   Check the architecture with `file HomeSoundsSync.app/Contents/MacOS/HomeSoundsSync`.
+   For a DMG, run `./make-dmg.sh` with the same signing identity and separately
+   submit, staple and validate the DMG.
+4. Verify a clean installation, pairing, audio capture permission, optional
+   Music automation and update flow on a test Mac. Sign the final ZIP with
+   Sparkle's signing tool and publish the asset before advertising its URL,
+   signature, byte length, build and architecture in `appcast.xml`. Leave
+   the feed on the last published release until these checks succeed.
 
-## Distribution options (how should people install it?)
+## AirPlay backend
 
-This app is unusual: it needs **OwnTone built locally** (`setup.sh`) and the
-**System Audio Recording** permission, and an app downloaded from the internet is
-quarantined by Gatekeeper unless it is **notarized**. So pick based on audience:
+OwnTone runs as a separate GPLv2 process. This repository ships no OwnTone
+binary. A ZIP or DMG contains the Mac app only. Include a link to matching
+source in release notes and explain that AirPlay users run
+`./setup.sh --backend-only` from that checkout to install or upgrade OwnTone.
+Running `./setup.sh` without the flag also builds and installs a new local copy
+of the app. Sparkle updates only the app.
 
-1. **Source + `setup.sh` (recommended, what works today).** Users `git clone` and
-   run `./setup.sh`. Because the app is *built on the user's machine*, Gatekeeper
-   does not quarantine it — no Apple Developer account or notarization needed. This
-   is the simplest reliable path and is already documented in the README.
-
-2. **Notarized `.dmg` (best for non-technical users).** Build a drag-to-install
-   DMG with `./make-dmg.sh`. For others to open it without "unidentified
-   developer"/"damaged" warnings, the app inside must be Developer-ID signed and
-   notarized first (see above). OwnTone still has to be set up via `setup.sh`, so
-   the DMG only covers the app half.
-
-3. **Homebrew tap (nice for developers).** Publish a cask/formula in a personal
-   tap so people can `brew install techjuicelab/tap/homesounds-sync`. The formula
-   can run `setup.sh` for the OwnTone backend.
-
-A plain **`.zip` of the `.app`** attached to a GitHub Release works too (same
-notarization requirement as the DMG). `.dmg` is the most common for standalone
-Mac apps, but for this project the source + `setup.sh` route is the smoothest
-until you have a Developer ID to notarize with.
-
-## Notes
-
-- The app records **system audio** via a Core Audio process tap. This is gated by
-  the macOS TCC prompt ("System Audio Recording"), driven by
-  `NSAudioCaptureUsageDescription` in `Info.plist` — not by an entitlement.
-- If you add entitlements, pass them with `ENTITLEMENTS=path/to.entitlements ./build.sh`.
-- OwnTone is **not** part of the app bundle and is not signed/distributed here;
-  end users build it with `setup.sh`.
-- Distributing OwnTone binaries would bring its GPLv2 obligations; keep it a
-  separate, user-built component.
+The installer uses Homebrew and an upstream source archive, backs up existing
+configuration and the LaunchAgent under `~/owntone_data/backup.*`, and
+restarts the per-user service. Review any custom settings before upgrading.
+The backup contains configuration, not an executable rollback image.
+On failure, inspect `~/owntone_data/var/log/owntone.err.log` and
+`~/owntone_data/var/log/owntone.log`.

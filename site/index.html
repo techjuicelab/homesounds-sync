@@ -3,19 +3,19 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>HomeSounds Sync — one song, every speaker, in sync</title>
-<meta name="description" content="A free, open-source macOS app that plays Apple Music to your HomePods and your Mac's wired speakers at the same time — with per-device delay so everything snaps into one clean sound instead of an echo.">
-<meta name="theme-color" content="#f4f2fb">
+<title>HomeSounds Sync — Tune your Mac speakers to HomePod</title>
+<meta name="description" content="Play Apple Music on your Mac and HomePod together. Adjust the delay on each local speaker by ear.">
+<meta name="theme-color" content="#f8f9fd">
 <meta name="application-name" content="HomeSounds Sync">
 <meta name="apple-mobile-web-app-title" content="HomeSounds Sync">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="msapplication-TileColor" content="#f4f2fb">
+<meta name="msapplication-TileColor" content="#f8f9fd">
 <meta name="msapplication-TileImage" content="/mstile-150x150.png">
 <link rel="canonical" href="https://home-sounds.vercel.app">
-<meta property="og:title" content="HomeSounds Sync — one song, every speaker, in sync">
-<meta property="og:description" content="Play Apple Music to multiple HomePods and local Mac speakers at once, perfectly in sync. Free and open source.">
+<meta property="og:title" content="HomeSounds Sync — Tune your Mac speakers to HomePod">
+<meta property="og:description" content="Play Apple Music on your Mac and HomePod together. Adjust the delay on each local speaker by ear.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://home-sounds.vercel.app">
 <meta property="og:image" content="/icon.png">
@@ -33,587 +33,280 @@
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.webmanifest">
 <style>
-  :root{
-    --base:#f4f2fb;
-    --violet:#a78bfa;
-    --sky:#7dd3fc;
-    --rose:#fca5f5;
-    --mint:#86efac;
-    --ink:#211d33;
-    --muted:#6d6785;
-    --glass:rgba(255,255,255,.55);
-    --glass-strong:rgba(255,255,255,.72);
-    --hair:rgba(255,255,255,.7);
-    --shadow:24px 40px 80px -32px rgba(76,54,120,.42);
-    --pill-shadow:0 10px 24px -10px rgba(120,90,200,.55);
-    --r-lg:30px;
-    --r-md:22px;
-    --r-pill:999px;
-  }
-
-  *{box-sizing:border-box}
-  html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
-  body{
-    margin:0;
-    background:var(--base);
+  :root {
+    --paper:#f8f9fd;
+    --ink:#1c1b33;
+    --muted:#585b74;
+    --iris:#6045d5;
+    --line:#dbdeed;
+    --mint:#8affd9;
+    font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","Apple SD Gothic Neo",sans-serif;
     color:var(--ink);
-    font-family:system-ui,-apple-system,"Inter","Segoe UI",Roboto,sans-serif;
-    line-height:1.5;
-    overflow-x:hidden;
-    -webkit-font-smoothing:antialiased;
+    background:var(--paper);
+    scroll-behavior:smooth;
+    -webkit-text-size-adjust:100%;
   }
-  a{color:inherit}
-
-  /* ---- soft pastel gradient mesh ---- */
-  .mesh{
-    position:fixed;
-    inset:-15vh -10vw;
-    z-index:-2;
-    background:
-      radial-gradient(38vw 38vw at 14% 20%, rgba(167,139,250,.55), transparent 62%),
-      radial-gradient(42vw 42vw at 86% 14%, rgba(125,211,252,.5), transparent 60%),
-      radial-gradient(46vw 46vw at 78% 82%, rgba(252,165,245,.48), transparent 62%),
-      radial-gradient(40vw 40vw at 20% 92%, rgba(134,239,172,.46), transparent 60%);
-    filter:blur(8px);
+  * { box-sizing:border-box }
+  body,h1,h2,h3,p,figure,ol { margin:0 }
+  body { -webkit-font-smoothing:antialiased; letter-spacing:-.015em; overflow-wrap:anywhere }
+  :lang(ko) { word-break:keep-all }
+  a,button { color:inherit; font:inherit; text-decoration:none; letter-spacing:inherit }
+  button { cursor:pointer; background:none; border:0; padding:0 }
+  :focus-visible { outline:3px solid #9876ff; outline-offset:5px }
+  a,button { transition:color .16s, background-color .16s, box-shadow .16s }
+  a:hover,button:hover { color:var(--iris) }
+  svg { width:1.12em; height:1.12em; stroke:currentColor; stroke-width:1.9; fill:none; stroke-linecap:round; stroke-linejoin:round }
+  .wrap { width:min(90%,1312px); margin-inline:auto }
+  .row,.link,.brand { display:flex; align-items:center }
+  .row { justify-content:space-between }
+  .link { gap:.4em; font-weight:620; line-height:1.35 }
+  .wash {
+    background:radial-gradient(ellipse 42% 59% at 89% 26%,#d6f9ef 0%,transparent 93%),
+               radial-gradient(ellipse 51% 64% at 61% 74%,#e1dafb 0%,transparent 92%);
+    background-size:100% clamp(640px,66vw,940px);
+    background-repeat:no-repeat;
   }
-  .grain{
-    position:fixed;inset:0;z-index:-1;pointer-events:none;
-    opacity:.5;
-    background:
-      radial-gradient(60vw 60vw at 50% -10%, rgba(255,255,255,.75), transparent 55%);
+  header { min-height:94px; border-bottom:1px solid #29205716 }
+  .brand { gap:10px; font-weight:710; font-size:20px; letter-spacing:-.045em }
+  .brand img { width:42px; height:42px }
+  .brand span { color:var(--iris) }
+  nav,.actions,.links { display:flex; align-items:center; gap:32px; font-size:15px; font-weight:560 }
+  #langBtn { font-size:14px; padding:7px 16px; border-radius:40px; border:1px solid #28204533; background:#ffffff5c }
+  #langBtn:hover { background:white }
+  .hero,.split { display:grid; grid-template-columns:39fr 56fr; gap:5%; align-items:center }
+  .hero { padding-block:clamp(68px,7.2vw,120px) clamp(70px,7.8vw,132px) }
+  .intro { padding-bottom:22px }
+  h1,h2,h3 { text-wrap:balance; line-height:1.12; letter-spacing:-.055em }
+  h1 { font-size:clamp(40px,4.16vw,61px); font-weight:750 }
+  h1 em { color:var(--iris); font-style:normal }
+  h1:lang(ko) { line-height:1.2; font-weight:780 }
+  p { color:var(--muted); text-wrap:pretty }
+  .intro p { margin-top:26px; font-size:clamp(17px,1.37vw,20px); max-width:39ch; line-height:1.65 }
+  .intro p:lang(ko) { max-width:23em }
+  .actions { margin:35px 0 19px; gap:27px; flex-wrap:wrap }
+  .primary { color:white; background:var(--iris); padding:16px 23px; border-radius:100px; gap:12px; box-shadow:0 8px 21px -9px #5c3bdd9c }
+  .primary:hover { background:#4c32bf; color:white; box-shadow:0 10px 24px -8px #5c3bddad }
+  small,figcaption { font-size:13px; color:var(--muted); letter-spacing:0 }
+  figure a { display:block; border-radius:2.1%/2.9%; cursor:zoom-in }
+  figure img {
+    display:block; width:100%; height:auto; aspect-ratio:auto 976/712;
+    border-radius:inherit; box-shadow:0 34px 60px -26px #30245047,0 4px 16px #3124490d,0 0 0 1px #221e4114;
   }
-
-  .wrap{max-width:1120px;margin:0 auto;padding:0 22px}
-
-  /* ---- nav ---- */
-  header.site{position:sticky;top:0;z-index:50;padding:14px 0}
-  .nav{
-    display:flex;align-items:center;gap:12px;
-    padding:10px 12px 10px 16px;
-    background:var(--glass);
-    border:1px solid var(--hair);
-    border-radius:var(--r-pill);
-    backdrop-filter:blur(18px) saturate(1.4);
-    -webkit-backdrop-filter:blur(18px) saturate(1.4);
-    box-shadow:0 14px 34px -22px rgba(76,54,120,.55);
+  figcaption { margin-top:21px; text-align:center; font-size:12px }
+  .split { align-items:start; padding-block:clamp(70px,8vw,120px) }
+  .how { background:white }
+  h2 { font-size:clamp(33px,3.2vw,47px) }
+  h2:lang(ko) { line-height:1.25 }
+  .lead p { margin-top:20px; max-width:38ch; font-size:17px }
+  .lead .link { margin-top:24px; font-size:15px; color:var(--iris); width:fit-content }
+  .lead .link:hover { text-decoration:underline }
+  ol { list-style:none; padding:0; counter-reset:steps }
+  li { counter-increment:steps; display:grid; grid-template-columns:50px 1fr }
+  li+li { margin-top:26px; padding-top:26px; border-top:1px solid var(--line) }
+  li::before { content:counter(steps,decimal-leading-zero); color:var(--iris); font:600 15px/1.65 ui-monospace,monospace }
+  h3 { margin-bottom:8px; font-size:21px; letter-spacing:-.035em; line-height:1.32 }
+  li p { max-width:62ch }
+  .terminal { background:var(--ink); color:white; padding:10px 28px; border-radius:22px }
+  .command { padding:17px 0 }
+  .command+.command { border-top:1px solid #ffffff22 }
+  .command p { color:#d1cfe3; font-size:14px; margin-bottom:8px }
+  .command .row { gap:12px }
+  code { color:var(--mint); font:500 15px/1.6 ui-monospace,"SFMono-Regular",Menlo,monospace; user-select:all }
+  .copy { padding:6px 12px; font-size:13px; font-weight:600; background:#ffffff14; border-radius:8px; flex-shrink:0 }
+  .copy:hover { background:#ffffff24; color:white }
+  .permission { display:block; margin-top:18px; font-size:14px }
+  footer { border-top:1px solid var(--line); padding-block:30px }
+  footer .links { gap:22px; font-size:14px }
+  @media (max-width:1000px) {
+    .hero,.split { gap:4%; grid-template-columns:42fr 54fr }
+    .actions { gap:18px }
+    .primary { padding:14px 18px }
   }
-  .brand{display:flex;align-items:center;gap:11px;margin-right:auto;text-decoration:none}
-  .brand img{width:34px;height:34px;border-radius:10px;display:block}
-  .word{font-weight:700;letter-spacing:.01em;font-size:16px}
-  .word b{font-weight:700}
-  .word span{color:var(--muted);font-weight:600}
-  .nav-note{color:var(--muted);font-size:13.5px;font-weight:500}
-  .lang-btn{
-    display:inline-flex;align-items:center;
-    cursor:pointer;font-family:inherit;
-    padding:10px 16px;font-weight:600;font-size:14px;
-    color:var(--ink);
-    background:var(--glass-strong);
-    border:1px solid var(--hair);
-    border-radius:var(--r-pill);
-    transition:transform .18s ease, box-shadow .18s ease;
+  @media (max-width:850px) {
+    .wash { background-size:100% calc(550px + 66vw) }
+    header { min-height:76px }
+    nav { gap:18px }
+    .hero,.split { grid-template-columns:1fr; gap:42px; padding-block:58px }
+    .hero { text-align:center }
+    .intro { padding:0 }
+    h1 { font-size:clamp(36px,8vw,56px) }
+    .intro p { margin:18px auto 0; max-width:41ch }
+    .actions { justify-content:center; margin:24px 0 14px }
+    figure { margin-inline:auto; max-width:640px }
+    .lead p { max-width:55ch; margin-top:12px }
+    .lead .link { margin-top:14px }
+    .split { max-width:640px; gap:32px }
+    li { grid-template-columns:38px 1fr }
   }
-  .lang-btn:hover{transform:translateY(-1px);box-shadow:var(--pill-shadow)}
-  .cta{
-    display:inline-flex;align-items:center;gap:9px;
-    padding:10px 18px;
-    font-weight:600;font-size:14.5px;text-decoration:none;
-    color:var(--ink);
-    background:var(--glass-strong);
-    border:1px solid var(--hair);
-    border-radius:var(--r-pill);
-    transition:transform .18s ease, box-shadow .18s ease;
+  @media (max-width:600px) {
+    .brand { gap:6px; font-size:17px }
+    .brand img { width:34px; height:34px }
+    nav a[href="#tune"],nav a[href="#setup"] { display:none }
+    #langBtn { padding:6px 12px }
+    .hero { padding-top:44px; gap:34px }
+    h1 { font-size:clamp(32px,9.8vw,47px) }
+    .intro p,.lead p { font-size:16px }
+    li p { font-size:15px }
+    h3 { font-size:19px }
+    .actions { font-size:14px }
+    figcaption { margin-top:14px }
+    .terminal { padding:6px 17px; border-radius:17px }
+    code { font-size:13px }
+    .copy { padding:7px 9px }
+    footer.row { flex-direction:column; gap:14px; align-items:start }
   }
-  .cta:hover{transform:translateY(-1px);box-shadow:var(--pill-shadow)}
-  .cta .dot{width:8px;height:8px;border-radius:50%;background:var(--mint);box-shadow:0 0 0 4px rgba(134,239,172,.35)}
-  .cta svg{width:16px;height:16px}
-
-  /* ---- hero ---- */
-  .hero{position:relative;padding:34px 0 20px}
-  .hero-grid{
-    display:grid;grid-template-columns:1.05fr .95fr;gap:28px;align-items:center;
-  }
-  .card{
-    position:relative;z-index:2;
-    padding:40px 40px 36px;
-    background:var(--glass);
-    border:1px solid var(--hair);
-    border-radius:var(--r-lg);
-    backdrop-filter:blur(26px) saturate(1.5);
-    -webkit-backdrop-filter:blur(26px) saturate(1.5);
-    box-shadow:var(--shadow);
-  }
-  .eyebrow{
-    display:inline-flex;align-items:center;gap:8px;
-    font-size:12.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;
-    color:var(--muted);
-    padding:6px 12px;border-radius:var(--r-pill);
-    background:rgba(255,255,255,.5);border:1px solid var(--hair);
-  }
-  .eyebrow i{width:7px;height:7px;border-radius:50%;background:var(--violet);font-style:normal}
-  h1{
-    margin:18px 0 0;
-    font-weight:700;
-    font-size:clamp(32px,6.2vw,56px);
-    line-height:1.04;
-    letter-spacing:-.015em;
-  }
-  h1 em{
-    font-style:normal;
-    background:linear-gradient(105deg,var(--violet),var(--sky) 55%,var(--rose));
-    -webkit-background-clip:text;background-clip:text;color:transparent;
-  }
-  .lede{
-    margin:18px 0 0;max-width:46ch;
-    font-size:clamp(15.5px,2vw,17.5px);color:var(--muted);font-weight:450;
-  }
-  .actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:26px}
-  .btn{
-    display:inline-flex;align-items:center;gap:10px;
-    padding:13px 24px;border-radius:var(--r-pill);
-    font-weight:600;font-size:15px;text-decoration:none;cursor:pointer;
-    border:1px solid transparent;
-    transition:transform .18s ease, box-shadow .18s ease;
-  }
-  .btn-primary{
-    color:#241a3a;
-    background:linear-gradient(120deg,var(--violet),var(--sky) 60%,var(--mint));
-    box-shadow:var(--pill-shadow);
-  }
-  .btn-primary:hover{transform:translateY(-2px)}
-  .btn-ghost{
-    color:var(--ink);
-    background:var(--glass-strong);
-    border:1px solid var(--hair);
-  }
-  .btn-ghost:hover{transform:translateY(-2px);box-shadow:0 10px 24px -14px rgba(76,54,120,.5)}
-  .meta{margin-top:20px;display:flex;flex-wrap:wrap;gap:10px 22px;color:var(--muted);font-size:13.5px;font-weight:500}
-  .meta b{color:var(--ink);font-weight:650}
-
-  /* ---- signature: speakers merging ---- */
-  .stage{position:relative;height:420px;display:grid;place-items:center}
-  .stage-glass{
-    position:absolute;inset:22px;
-    border-radius:var(--r-lg);
-    background:rgba(255,255,255,.28);
-    border:1px solid var(--hair);
-    backdrop-filter:blur(8px);
-    -webkit-backdrop-filter:blur(8px);
-  }
-  .speakers{position:relative;width:300px;height:300px}
-  .spk{
-    position:absolute;top:50%;left:50%;
-    width:150px;height:150px;border-radius:50%;
-    border:1px solid rgba(255,255,255,.75);
-    mix-blend-mode:multiply;
-    box-shadow:inset 0 6px 24px rgba(255,255,255,.6), 0 18px 40px -22px rgba(90,60,160,.6);
-    animation:merge 7s ease-in-out infinite;
-  }
-  .spk::after{
-    content:attr(data-label);
-    position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
-    font-size:11px;font-weight:650;letter-spacing:.04em;color:rgba(33,29,51,.62);
-    mix-blend-mode:normal;
-  }
-  .spk.s1{background:radial-gradient(circle at 38% 34%,#c4b0ff,rgba(167,139,250,.55));--x:-78px;--y:-52px}
-  .spk.s2{background:radial-gradient(circle at 38% 34%,#a5e4ff,rgba(125,211,252,.55));--x:82px;--y:-40px;animation-delay:.25s}
-  .spk.s3{background:radial-gradient(circle at 38% 34%,#ffc2f6,rgba(252,165,245,.5));--x:-46px;--y:74px;animation-delay:.5s}
-  .spk.s4{background:radial-gradient(circle at 38% 34%,#b6f5c9,rgba(134,239,172,.55));--x:64px;--y:66px;animation-delay:.75s}
-
-  @keyframes merge{
-    0%   {transform:translate(calc(-50% + var(--x)), calc(-50% + var(--y))) scale(1)}
-    46%  {transform:translate(-50%,-50%) scale(1.04)}
-    64%  {transform:translate(-50%,-50%) scale(1.04)}
-    100% {transform:translate(calc(-50% + var(--x)), calc(-50% + var(--y))) scale(1)}
-  }
-  .core{
-    position:absolute;top:50%;left:50%;width:150px;height:150px;
-    transform:translate(-50%,-50%);border-radius:50%;
-    background:radial-gradient(circle at 40% 34%,#ffffff,rgba(255,255,255,.35));
-    border:1px solid rgba(255,255,255,.9);
-    box-shadow:0 20px 50px -20px rgba(90,60,160,.7);
-    display:grid;place-items:center;
-    opacity:0;animation:core 7s ease-in-out infinite;
-  }
-  .core span{font-size:12.5px;font-weight:700;letter-spacing:.03em;color:#3a2d63}
-  @keyframes core{
-    0%,40%{opacity:0}
-    52%,62%{opacity:1}
-    76%,100%{opacity:0}
-  }
-
-  /* ---- content bands ---- */
-  .band{padding:22px 0}
-  .block{
-    position:relative;
-    padding:38px 40px;
-    background:var(--glass);
-    border:1px solid var(--hair);
-    border-radius:var(--r-lg);
-    backdrop-filter:blur(24px) saturate(1.5);
-    -webkit-backdrop-filter:blur(24px) saturate(1.5);
-    box-shadow:var(--shadow);
-  }
-  .panel{
-    display:grid;grid-template-columns:1fr 1fr;gap:34px;align-items:center;
-  }
-  .tag{
-    display:inline-block;margin-bottom:14px;font-size:12px;font-weight:650;letter-spacing:.14em;
-    text-transform:uppercase;color:var(--violet);
-  }
-  .block h2{
-    margin:0;font-weight:700;font-size:clamp(23px,3.6vw,32px);letter-spacing:-.01em;line-height:1.14;
-  }
-  .block p{margin:14px 0 0;color:var(--muted);font-size:16px;max-width:62ch}
-  .block p .em{color:var(--ink);font-weight:600}
-
-  /* delay dial illustration */
-  .dial{display:flex;flex-direction:column;gap:14px}
-  .row{
-    display:flex;align-items:center;gap:14px;
-    padding:14px 16px;border-radius:var(--r-md);
-    background:rgba(255,255,255,.42);border:1px solid var(--hair);
-  }
-  .row .name{font-weight:600;font-size:14px;min-width:96px}
-  .row .name small{display:block;color:var(--muted);font-weight:500;font-size:12px}
-  .track{position:relative;flex:1;height:8px;border-radius:var(--r-pill);background:rgba(120,100,180,.16);overflow:hidden}
-  .fill{position:absolute;inset:0;border-radius:var(--r-pill)}
-  .r1 .fill{width:8%;background:linear-gradient(90deg,var(--violet),var(--sky))}
-  .r2 .fill{width:46%;background:linear-gradient(90deg,var(--sky),var(--mint))}
-  .r3 .fill{width:74%;background:linear-gradient(90deg,var(--rose),var(--violet))}
-  .ms{font-variant-numeric:tabular-nums;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;color:var(--muted);min-width:52px;text-align:right}
-
-  /* how-it-works flow */
-  .flow{margin-top:28px;display:flex;flex-direction:column;gap:12px;align-items:center;text-align:center}
-  .node{
-    background:rgba(255,255,255,.5);border:1px solid var(--hair);border-radius:var(--r-md);
-    padding:13px 18px;font-size:14.5px;max-width:520px;width:100%;font-weight:500;
-  }
-  .node b{font-weight:700}
-  .node .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--violet);font-size:13px}
-  .arrow{color:var(--muted);font-size:13px;letter-spacing:.4px}
-  .branch{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;width:100%}
-  .branch .node{max-width:210px}
-
-  /* feature grid */
-  .grid{margin-top:28px;display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
-  .feat{
-    background:rgba(255,255,255,.5);border:1px solid var(--hair);border-radius:var(--r-md);padding:18px;
-  }
-  .feat h3{margin:0;font-size:15px;font-weight:700;display:flex;gap:10px;align-items:flex-start}
-  .feat h3::before{content:"";flex:0 0 auto;width:9px;height:9px;border-radius:50%;
-    background:linear-gradient(120deg,var(--violet),var(--sky));margin-top:6px}
-  .feat p{margin:8px 0 0;font-size:14px;color:var(--muted)}
-
-  /* honest callout */
-  .honest{
-    margin-top:24px;
-    background:rgba(255,255,255,.42);border:1px solid var(--hair);
-    border-left:3px solid var(--violet);
-    border-radius:0 var(--r-md) var(--r-md) 0;padding:20px 24px;
-  }
-  .honest ul{margin:0;padding-left:20px;color:var(--muted);font-size:15px}
-  .honest li{margin:9px 0}
-  .honest em{font-style:normal;color:var(--ink);font-weight:600}
-
-  /* install code */
-  .req{color:var(--muted);font-size:14.5px;margin-top:16px}
-  .req code{background:rgba(120,100,180,.16);padding:2px 7px;border-radius:7px;font-size:.9em}
-  .code{
-    margin-top:22px;
-    background:rgba(255,255,255,.62);border:1px solid var(--hair);border-radius:var(--r-md);
-    padding:18px 20px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13.5px;
-    color:var(--ink);overflow-x:auto;line-height:1.9;
-  }
-  .code .c{color:var(--muted)}
-
-  /* footer */
-  footer.site{padding:22px 0 46px;color:var(--muted);font-size:13px}
-  .foot-block{
-    text-align:center;padding:40px 30px;
-    background:var(--glass);border:1px solid var(--hair);border-radius:var(--r-lg);
-    backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:var(--shadow);
-  }
-  .foot-block .lab{font-weight:700;color:var(--ink);font-size:15px}
-  .foot-block p{color:var(--muted);font-size:15px;max-width:560px;margin:12px auto 0}
-  .links{margin-top:20px;display:flex;gap:18px;justify-content:center;flex-wrap:wrap;font-size:14px;font-weight:600}
-  .links a{color:var(--muted);text-decoration:none}
-  .links a:hover{color:var(--ink)}
-
-  /* focus */
-  a:focus-visible,button:focus-visible{
-    outline:3px solid rgba(120,86,255,.7);
-    outline-offset:3px;border-radius:var(--r-pill);
-  }
-
-  /* reveal */
-  .reveal{opacity:0;transform:translateY(16px);transition:opacity .7s ease,transform .7s ease}
-  .reveal.in{opacity:1;transform:none}
-
-  @media (max-width:860px){
-    .hero-grid{grid-template-columns:1fr;gap:8px}
-    .stage{height:340px;order:-1}
-    .panel{grid-template-columns:1fr;gap:26px}
-    .card{padding:30px 24px 28px}
-    .block{padding:30px 24px}
-    .nav-note{display:none}
-    .grid{grid-template-columns:1fr 1fr}
-  }
-  @media (max-width:460px){
-    .wrap{padding:0 15px}
-    .stage{height:300px}
-    .speakers{transform:scale(.86)}
-    .cta span.full{display:none}
-    .grid{grid-template-columns:1fr}
-    .word span{display:none}
-  }
-
-  @media (prefers-reduced-motion:reduce){
-    *{animation:none!important;transition:none!important}
-    html{scroll-behavior:auto}
-    .reveal{opacity:1;transform:none}
-    .spk{transform:translate(-50%,-50%)}
-    .spk.s1{transform:translate(calc(-50% - 78px),calc(-50% - 52px))}
-    .spk.s2{transform:translate(calc(-50% + 82px),calc(-50% - 40px))}
-    .spk.s3{transform:translate(calc(-50% - 46px),calc(-50% + 74px))}
-    .spk.s4{transform:translate(calc(-50% + 64px),calc(-50% + 66px))}
-    .core{opacity:0}
+  @media (prefers-reduced-motion:reduce) {
+    :root { scroll-behavior:auto }
+    a,button { transition:none }
   }
 </style>
 </head>
 <body>
-  <div class="mesh" aria-hidden="true"></div>
-  <div class="grain" aria-hidden="true"></div>
-
-  <header class="site">
-    <div class="wrap">
-      <nav class="nav">
-        <a class="brand" href="#top" aria-label="HomeSounds Sync home">
-          <img src="icon.png" width="34" height="34" alt="">
-          <span class="word"><b>HomeSounds</b> <span>Sync</span></span>
-        </a>
-        <span class="nav-note" data-i18n="navNote">Free · MIT · macOS</span>
-        <button class="lang-btn" id="langBtn" onclick="toggleLang()">한국어</button>
-        <a class="cta" href="https://github.com/techjuicelab/homesounds-sync" target="_blank" rel="noopener" aria-label="View HomeSounds Sync on GitHub">
-          <span class="dot" aria-hidden="true"></span>
-          <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.4 7.4 0 0 1 2-.27c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
-          <span class="full">GitHub</span>
-        </a>
-      </nav>
-    </div>
+<div class="wash">
+  <header class="row wrap">
+    <a class="brand" href="./"><img src="icon-192.png" width="42" height="42" alt=""><div>HomeSounds <span>Sync</span></div></a>
+    <nav>
+      <a href="#tune" data-ko="사용 방법">How it works</a>
+      <a href="#setup" data-ko="설치 안내">Setup</a>
+      <button id="langBtn" type="button" lang="ko">한국어</button>
+    </nav>
   </header>
-
-  <main id="top">
-    <section class="hero">
-      <div class="wrap hero-grid">
-        <div class="card">
-          <span class="eyebrow"><i aria-hidden="true"></i><span data-i18n="eyebrow">Whole-home audio, in sync</span></span>
-          <h1 data-i18n="h1">Every speaker plays the same second, so it all sounds like <em>one room</em>.</h1>
-          <p class="lede" data-i18n="sub">HomeSounds Sync sends Apple Music to your HomePods and the wired speakers on your Mac at once. It hands each speaker its own tiny delay, so the echo you used to hear collapses into a single, clean sound.</p>
-          <div class="actions">
-            <a class="btn btn-primary" href="https://github.com/techjuicelab/homesounds-sync" target="_blank" rel="noopener" data-i18n="ctaPrimary">Get it on GitHub</a>
-            <a class="btn btn-ghost" href="#how" data-i18n="ctaGhost">See how the sync works</a>
-          </div>
-          <div class="meta">
-            <span data-i18n="metaA"><b>Free · MIT.</b> No account, no telemetry.</span>
-            <span data-i18n="metaB"><b>macOS 15+</b> · English &amp; 한국어</span>
-          </div>
+  <main>
+    <section class="hero wrap">
+      <div class="intro">
+        <h1><span data-ko="Mac과 HomePod,">Your Mac and</span><br><em data-ko="한 박자로.">HomePod in sync.</em></h1>
+        <p data-ko="Apple Music을 두 스피커로 들을 때 드럼 소리가 겹치나요? HomePod에 맞춰 Mac 스피커의 소리를 1밀리초씩 늦춰 보세요.">Hearing each drum hit twice in Apple Music? Adjust the delay on your Mac speakers to match your HomePod, one millisecond at a time.</p>
+        <div class="actions">
+          <a class="link primary" href="#setup"><span data-ko="설치 방법 보기">Set up on Mac</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16m-7-7 7 7 7-7"/></svg></a>
+          <a class="link" href="https://github.com/techjuicelab/homesounds-sync">GitHub <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"/></svg></a>
         </div>
-
-        <div class="stage" aria-hidden="true">
-          <div class="stage-glass"></div>
-          <div class="speakers">
-            <div class="spk s1" data-label="HomePod L"></div>
-            <div class="spk s2" data-label="HomePod R"></div>
-            <div class="spk s3" data-label="Mac out"></div>
-            <div class="spk s4" data-label="Kitchen"></div>
-            <div class="core"><span>in sync</span></div>
-          </div>
-        </div>
+        <small data-ko="macOS 15 이상　·　무료 오픈 소스　·　MIT">macOS 15+　·　Free and open source　·　MIT</small>
       </div>
+      <figure>
+        <a id="zoom" href="studio-en.png" target="_blank" rel="noopener">
+          <img id="studio" src="studio-en.png" width="976" height="712" fetchpriority="high" alt="Enlarge the HomeSounds Sync mixer with speaker selection and A/B delay controls">
+        </a>
+        <figcaption data-ko="HomeSounds Sync 1.0 미리보기 · 기기와 신호는 예시입니다.">HomeSounds Sync 1.0 preview · Sample devices and signal levels</figcaption>
+      </figure>
     </section>
-
-    <section class="band reveal">
-      <div class="wrap">
-        <div class="block">
-          <span class="tag" data-i18n="s1k">you know the sound</span>
-          <h2 data-i18n="s1h">The song spills into the room twice.</h2>
-          <p data-i18n="s1p">The HomePod across the room arrives a fraction late, so vocals smear, drums double, and the whole space sounds like a hallway with the reverb stuck on. You've nudged volumes, unplugged a speaker, given up and picked just one. <span class="em">It was never the music. It was the timing.</span></p>
+    <div class="how">
+      <section id="tune" class="wrap split">
+        <div class="lead">
+          <h2 data-ko="지금 듣는 자리에서 박자를 맞추세요.">Tune from your listening spot.</h2>
+          <p data-ko="박수나 드럼 소리가 또렷한 곡을 골라 보세요. 앱이 시간차를 자동으로 측정하지 않으므로, 두 소리가 하나로 들릴 때까지 직접 맞추면 됩니다.">Play a song with a distinct clap or snare. Adjust by ear until you hear a single hit. The app doesn’t measure the gap automatically.</p>
         </div>
+        <ol>
+          <li><div>
+            <h3 data-ko="음악 앱에서는 이 Mac만 선택하세요.">Select only this Mac in Music.</h3>
+            <p data-ko="AirPlay 메뉴에서 HomePod 선택을 해제하세요. 연결 가이드의 ‘출력 확인’을 누르면 현재 선택을 읽습니다. 이 기능은 선택 사항이며 자동화 권한이 필요할 수 있습니다.">Uncheck HomePod in Music’s AirPlay menu. The optional Check selection button in the connection guide reads your current outputs and may request Automation permission.</p>
+          </div></li>
+          <li><div>
+            <h3 data-ko="HomeSounds Sync에서 두 출력을 켜세요.">Choose both outputs in HomeSounds Sync.</h3>
+            <p data-ko="필요하면 OwnTone에서 HomePod을 페어링하세요. 앱에서 HomePod과 Mac의 내장 또는 USB 스피커를 고르고 ‘동기화 시작’을 누르세요. 음악을 재생하면 하단 미터에 입력 신호가 표시됩니다.">Pair your HomePod in OwnTone if needed. Select it alongside a built-in or USB speaker on your Mac. Click Start sync, then play a song. The meter shows the incoming music signal.</p>
+          </div></li>
+          <li><div>
+            <h3 data-ko="Mac 스피커마다 A와 B를 비교하세요.">Compare A and B on each local speaker.</h3>
+            <p data-ko="Mac 소리가 먼저 들리면 지연을 늘리고, 늦으면 줄이세요. 눈금을 드래그하거나 1, 5, 10 ms씩 조절한 뒤 A와 B를 번갈아 들어 보세요. 두 설정은 기기별로 저장됩니다.">If your Mac plays first, add delay. If it trails, reduce it. Drag the ruler or nudge by 1, 5 or 10 ms. Switch between A and B to compare two settings saved for that speaker.</p>
+          </div></li>
+        </ol>
+      </section>
+    </div>
+    <section id="setup" class="wrap split">
+      <div class="lead">
+        <h2 data-ko="소스에서 설치하기">Set up from source.</h2>
+        <p data-ko="macOS 15 이상에서 Homebrew, Xcode 명령줄 도구, Python 3를 준비하세요. 터미널에서 v1 소스 폴더를 열고 필요한 명령 하나를 실행하세요.">You’ll need macOS 15 or later, Homebrew, Xcode Command Line Tools and Python 3. Open the v1 source folder in Terminal and run one command.</p>
+        <a class="link" href="https://github.com/techjuicelab/homesounds-sync#readme"><span data-ko="GitHub 설치 안내 읽기">Read the GitHub guide</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"/></svg></a>
       </div>
-    </section>
-
-    <section class="band reveal">
-      <div class="wrap">
-        <div class="block panel">
-          <div>
-            <span class="tag" data-i18n="s2k">the fix, in milliseconds</span>
-            <h2 data-i18n="s2h">Hold each speaker back by exactly the right amount.</h2>
-            <p data-i18n="s2p">AirPlay buffers audio before a HomePod plays it, so a wired speaker on your Mac runs ahead. HomeSounds Sync gives every local speaker its own delay that you tune by ear: nudge it <span class="em">up</span> if the desk speaker leads, <span class="em">down</span> if the HomePod leads, and stop the moment the echo collapses into one voice. Most setups land around 1.5–2 seconds. That moment — the room closing up around a single sound — is the whole point.</p>
+      <div>
+        <div class="terminal">
+          <div class="command">
+            <p data-ko="처음 설치할 때 · 앱과 OwnTone 29.4 설치">First setup · Install the app and OwnTone 29.4</p>
+            <div class="row"><code>./setup.sh</code><button hidden class="copy" type="button">Copy</button></div>
           </div>
-          <div class="dial" aria-hidden="true">
-            <div class="row r1">
-              <div class="name"><span data-i18n="d1t">Mac out</span><small data-i18n="d1s">wired</small></div>
-              <div class="track"><div class="fill"></div></div>
-              <div class="ms">+12 ms</div>
-            </div>
-            <div class="row r2">
-              <div class="name"><span data-i18n="d2t">HomePod L</span><small data-i18n="d2s">living room</small></div>
-              <div class="track"><div class="fill"></div></div>
-              <div class="ms">1.68 s</div>
-            </div>
-            <div class="row r3">
-              <div class="name"><span data-i18n="d3t">Kitchen</span><small data-i18n="d3s">HomePod mini</small></div>
-              <div class="track"><div class="fill"></div></div>
-              <div class="ms">2.10 s</div>
-            </div>
+          <div class="command">
+            <p data-ko="이미 앱이 있을 때 · OwnTone만 설치하거나 갱신">Already have the app? Set up or update OwnTone only</p>
+            <div class="row"><code>./setup.sh --backend-only</code><button hidden class="copy" type="button">Copy</button></div>
           </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="band reveal" id="how">
-      <div class="wrap">
-        <div class="block">
-          <span class="tag" data-i18n="s3k">how it works</span>
-          <h2 data-i18n="s3h">A small idea with careful plumbing.</h2>
-          <p data-i18n="s3p">Apple Music stays on <span class="em">Computer</span> output. HomeSounds Sync captures that stream with a Core Audio process tap, sends a delayed copy to each local speaker, and streams the same audio to your HomePods through OwnTone over AirPlay&nbsp;2 — which keeps the HomePods in step with each other, so your local speakers only align to one reference.</p>
-          <div class="flow">
-            <div class="node" data-i18n="fn1"><b>Apple Music</b> → Computer output</div>
-            <div class="arrow" data-i18n="fnSplit">↓ splits</div>
-            <div class="branch">
-              <div class="node" data-i18n="fn2">Local speaker<br><span class="mono">delay 1.6s</span></div>
-              <div class="node" data-i18n="fn3">Local speaker<br><span class="mono">delay 2.1s</span></div>
-              <div class="node" data-i18n="fn4">OwnTone →<br>HomePods <span class="mono">AirPlay 2</span></div>
-            </div>
+          <div class="command">
+            <p data-ko="개발용 · 설치 없이 앱만 빌드">Development · Build the app without installing it</p>
+            <div class="row"><code>./build.sh</code><button hidden class="copy" type="button">Copy</button></div>
           </div>
         </div>
-      </div>
-    </section>
-
-    <section class="band reveal">
-      <div class="wrap">
-        <div class="block">
-          <span class="tag" data-i18n="s4k">every speaker, its own clock</span>
-          <h2 data-i18n="s4h">It fits your setup, not the other way around.</h2>
-          <p data-i18n="s4p">Two HomePods in the living room, a wired pair on the desk, a DAC or a monitor in the closet — add as many as you have. The lists grow as your devices appear, and everything is saved automatically.</p>
-          <div class="grid">
-            <div class="feat"><h3 data-i18n="f1t">Per-device delay</h3><p data-i18n="f1p">Tune each speaker by ear until the echo vanishes.</p></div>
-            <div class="feat"><h3 data-i18n="f2t">Many at once</h3><p data-i18n="f2p">Multiple HomePods and multiple Mac speakers, together.</p></div>
-            <div class="feat"><h3 data-i18n="f3t">Any local output</h3><p data-i18n="f3p">Wired, USB, monitor, audio interface, or DAC.</p></div>
-            <div class="feat"><h3 data-i18n="f4t">Grows live</h3><p data-i18n="f4p">Speaker lists refresh as devices appear on your network.</p></div>
-            <div class="feat"><h3 data-i18n="f5t">Saved per device</h3><p data-i18n="f5p">Delay, volume, and selection persist across sessions.</p></div>
-            <div class="feat"><h3 data-i18n="f6t">English &amp; 한국어</h3><p data-i18n="f6p">Switch the whole UI on the fly.</p></div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="band reveal">
-      <div class="wrap">
-        <div class="block">
-          <span class="tag" data-i18n="s5k">open &amp; honest</span>
-          <h2 data-i18n="s5h">Honest tools age better than magic ones.</h2>
-          <p data-i18n="s5p">MIT-licensed, with the full source on GitHub — the capture code, the ring buffer, the sync engine, the tests, the setup script. And the trade-offs, up front:</p>
-          <div class="honest"><ul data-i18n="s5list">
-            <li>About two seconds of total latency you can't remove — the AirPlay buffer is just like that. For music, only the sync <em>between</em> speakers matters.</li>
-            <li>Each local speaker needs its own delay; device latencies differ.</li>
-            <li>AirPlay 2 here leans on OwnTone's reverse-engineered support, so an Apple update could break it someday.</li>
-            <li>No account, no telemetry, no upsell.</li>
-          </ul></div>
-        </div>
-      </div>
-    </section>
-
-    <section class="band reveal" id="install">
-      <div class="wrap">
-        <div class="block">
-          <span class="tag" data-i18n="s6k">run it yourself</span>
-          <h2 data-i18n="s6h">Clone, run setup, flip your speakers on.</h2>
-          <p class="req" data-i18n="s6p">You'll need macOS 15+ (Sequoia), Homebrew, and Xcode Command Line Tools. <code>setup.sh</code> installs dependencies, builds everything, and wires up the audio.</p>
-          <div class="code"><span class="c" data-i18n="codeComment"># get the code and set everything up</span><br>git clone https://github.com/techjuicelab/homesounds-sync<br>cd homesounds-sync<br>./setup.sh</div>
-          <div class="actions" style="margin-top:24px">
-            <a class="btn btn-primary" href="https://github.com/techjuicelab/homesounds-sync" target="_blank" rel="noopener" data-i18n="ctaPrimary2">Get it on GitHub</a>
-          </div>
-        </div>
+        <small class="permission" data-ko="OwnTone은 로그인할 때 시작되어 HomePod으로 음악을 보냅니다. 처음 동기화할 때 macOS에서 시스템 오디오 녹음 권한을 허용하세요.">OwnTone starts at login and sends music to HomePod. Allow system audio recording in macOS the first time you start sync.</small>
       </div>
     </section>
   </main>
-
-  <footer class="site reveal">
-    <div class="wrap">
-      <div class="foot-block">
-        <div class="lab" data-i18n="footLab">From the TechJuiceLab</div>
-        <p data-i18n="footP">HomeSounds Sync is one of the small, sharp tools I build — things that fix one real problem properly and stay out of the way. Free, open, and made because I wanted to use it myself.</p>
-        <div class="links">
-          <a href="https://github.com/techjuicelab/homesounds-sync" target="_blank" rel="noopener">GitHub</a>
-          <a href="https://github.com/techjuicelab/homesounds-sync/releases" target="_blank" rel="noopener" data-i18n="lkRel">Releases</a>
-          <a href="https://github.com/techjuicelab/homesounds-sync#readme" target="_blank" rel="noopener" data-i18n="lkDoc">Docs</a>
-        </div>
-      </div>
-    </div>
-  </footer>
-
+</div>
+<footer class="wrap row">
+  <small>HomeSounds Sync · TechJuiceLab</small>
+  <div class="links">
+    <a href="https://github.com/techjuicelab/homesounds-sync/issues" data-ko="문제 신고">Report an issue</a>
+    <a href="https://github.com/techjuicelab/homesounds-sync/blob/main/LICENSE" data-ko="라이선스">License</a>
+  </div>
+</footer>
 <script>
-  const KO = {
-    navNote:"무료 · MIT · macOS",
-    eyebrow:"온 집안 오디오를 하나의 소리로",
-    h1:'모든 스피커가 같은 순간을 울려, 방 전체가 <em>하나의 소리</em>가 됩니다.',
-    sub:"HomeSounds Sync는 Apple Music을 HomePod과 Mac의 유선 스피커로 한 번에 보냅니다. 스피커마다 아주 작은 지연을 따로 주어, 늘 들리던 에코가 하나의 깨끗한 소리로 모입니다.",
-    ctaPrimary:"GitHub에서 받기", ctaPrimary2:"GitHub에서 받기", ctaGhost:"원리 살펴보기",
-    metaA:"<b>무료 · MIT.</b> 계정도 추적도 없이.",
-    metaB:"<b>macOS 15+</b> · 한국어 &amp; English",
-    s1k:"익숙한 그 울림", s1h:"같은 곡이 방 안에 두 번 울립니다.",
-    s1p:'방 건너 HomePod이 반 박자 늦으면, 보컬이 번지고 드럼이 겹치면서 방 전체가 잔향 걸린 복도처럼 울립니다. 볼륨도 바꿔 보고, 한 대를 꺼도 보고, 결국 하나만 켠 채 포기하셨을 거예요. <span class="em">문제는 음악이 아니라 타이밍이었습니다.</span>',
-    s2k:"아주 작은 시간차", s2h:"스피커마다 딱 그만큼만 늦춥니다.",
-    s2p:'AirPlay는 HomePod이 소리를 내기 전에 잠깐 버퍼링을 하기 때문에, Mac 유선 스피커가 늘 한발 앞섭니다. 그래서 스피커마다 지연을 주고 귀로 맞춥니다 — 데스크 스피커가 앞서면 <span class="em">올리고</span>, HomePod이 앞서면 <span class="em">내려서</span>, 에코가 하나의 목소리로 모이는 순간 멈추면 됩니다. 보통 1.5~2초쯤이에요. 방이 하나의 소리로 닫히는 그 순간, 그게 전부입니다.',
-    d1t:"Mac 출력", d1s:"유선",
-    d2t:"HomePod L", d2s:"거실",
-    d3t:"주방", d3s:"HomePod mini",
-    s3k:"안을 들여다보면", s3h:"작은 아이디어, 꼼꼼한 연결.",
-    s3p:'Apple Music은 <span class="em">Computer</span>로 출력해 둡니다. 그 소리를 Core Audio 프로세스 탭으로 받아 로컬 스피커마다 지연된 사본을 보내고, 같은 소리를 OwnTone을 통해 AirPlay&nbsp;2로 HomePod에 전합니다. HomePod끼리는 AirPlay 2가 알아서 맞춰 주니, 로컬 스피커는 그 하나의 기준에만 맞추면 됩니다.',
-    fn1:"<b>Apple Music</b> → Computer 출력", fnSplit:"↓ 나뉘어",
-    fn2:'로컬 스피커<br><span class="mono">delay 1.6s</span>',
-    fn3:'로컬 스피커<br><span class="mono">delay 2.1s</span>',
-    fn4:'OwnTone →<br>HomePod <span class="mono">AirPlay 2</span>',
-    s4k:"스피커마다 제 박자", s4h:"내 공간에 맞춰 늘어납니다.",
-    s4p:"거실 HomePod 두 대, 책상 위 유선 한 쌍, 옷장 속 DAC나 모니터 스피커까지 — 가진 만큼 더하세요. 기기가 켜지면 목록이 알아서 늘어나고, 설정은 전부 자동으로 저장됩니다.",
-    f1t:"스피커별 지연", f1p:"에코가 사라질 때까지 귀로 맞추세요.",
-    f2t:"여러 대 동시에", f2p:"여러 HomePod과 여러 Mac 스피커를 한꺼번에.",
-    f3t:"어떤 로컬 출력이든", f3p:"유선, USB, 모니터, 오디오 인터페이스, DAC까지.",
-    f4t:"알아서 갱신", f4p:"기기가 나타나면 목록이 저절로 늘어납니다.",
-    f5t:"기기별로 저장", f5p:"지연·볼륨·선택이 다음에도 그대로.",
-    f6t:"한국어 &amp; English", f6p:"화면 전체를 한 번에 전환.",
-    s5k:"솔직하게", s5h:"솔직한 도구가 더 오래갑니다.",
-    s5p:"MIT 라이선스로 전체 소스가 GitHub에 공개돼 있습니다 — 캡처 코드부터 링버퍼, 동기화 엔진, 테스트, 설치 스크립트까지. 아쉬운 점도 먼저 말씀드릴게요:",
-    s5list:"<li>전체 지연 약 2초는 없앨 수 없습니다 — AirPlay 버퍼가 원래 그래요. 음악엔 스피커 <em>사이</em>의 싱크만 맞으면 충분합니다.</li><li>스피커마다 특성이 달라, 각각 따로 맞춰야 합니다.</li><li>AirPlay 2는 OwnTone의 리버스 엔지니어링에 기대고 있어, 애플 업데이트로 멈출 수도 있습니다.</li><li>계정도, 추적도, 결제 유도도 없습니다.</li>",
-    s6k:"직접 써 보기", s6h:"받아서, 설치하고, 스피커를 켜세요.",
-    s6p:'macOS 15+ (Sequoia), Homebrew, Xcode Command Line Tools가 필요합니다. <code>setup.sh</code> 하나면 의존성 설치부터 빌드, 오디오 연결까지 알아서 끝냅니다.',
-    codeComment:"# 받아서 한 번에 설정",
-    footLab:"TechJuiceLab 작업실에서",
-    footP:"HomeSounds Sync는 제가 만드는 작고 단단한 도구 중 하나예요 — 진짜 문제 하나를 제대로 풀고 조용히 비켜서는 것들. 무료에 오픈소스, 무엇보다 제가 쓰고 싶어서 만들었습니다.",
-    lkRel:"릴리스", lkDoc:"문서"
-  };
-  const nodes = document.querySelectorAll('[data-i18n]');
-  const EN = {};
-  nodes.forEach(el => EN[el.dataset.i18n] = el.innerHTML);
-  function setLang(l){
-    document.documentElement.lang = l;
-    nodes.forEach(el => { const k = el.dataset.i18n; el.innerHTML = (l === 'ko' ? (KO[k] ?? EN[k]) : EN[k]); });
-    document.getElementById('langBtn').textContent = (l === 'ko' ? 'English' : '한국어');
-    try { localStorage.setItem('hss_prism_lang', l); } catch(e){}
-  }
-  function toggleLang(){ setLang(document.documentElement.lang === 'ko' ? 'en' : 'ko'); }
-  (function(){
-    let l; try { l = localStorage.getItem('hss_prism_lang'); } catch(e){}
-    if (l !== 'ko' && l !== 'en') l = (navigator.language || '').toLowerCase().startsWith('ko') ? 'ko' : 'en';
-    setLang(l);
-  })();
+  const langBtn = document.getElementById('langBtn');
+  const preview = document.getElementById('studio');
+  const previewAlt = preview.alt;
+  const englishTitle = document.title;
+  const texts = [...document.querySelectorAll('[data-ko]')];
+  const buttons = [...document.querySelectorAll('.copy')];
+  texts.forEach(node => node.dataset.en = node.textContent);
 
-  const io = new IntersectionObserver((es)=>{
-    es.forEach(e=>{ if(e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target);} });
-  },{threshold:.14});
-  document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
+  function resetCopy(button) {
+    const ko = document.documentElement.lang === 'ko';
+    const command = button.previousElementSibling.textContent;
+    button.textContent = ko ? '복사' : 'Copy';
+    button.setAttribute('aria-label', ko ? command + ' 복사' : 'Copy ' + command);
+  }
+
+  function setLanguage(lang) {
+    const ko = lang === 'ko';
+    document.documentElement.lang = lang;
+    document.title = ko ? 'HomeSounds Sync — Mac과 HomePod의 박자 맞추기' : englishTitle;
+    texts.forEach(node => node.textContent = node.dataset[lang]);
+    langBtn.lang = ko ? 'en' : 'ko';
+    langBtn.textContent = ko ? 'English' : '한국어';
+    const image = ko ? 'studio-ko.png' : 'studio-en.png';
+    preview.src = image;
+    preview.alt = ko ? '스피커 선택과 A/B 지연 조절이 보이는 HomeSounds Sync 화면 확대' : previewAlt;
+    document.getElementById('zoom').href = image;
+    buttons.forEach(resetCopy);
+  }
+
+  let preferred;
+  try { preferred = localStorage.getItem('hss_prism_lang'); } catch {}
+  setLanguage(['ko', 'en'].includes(preferred) ? preferred : navigator.language.startsWith('ko') ? 'ko' : 'en');
+  langBtn.addEventListener('click', () => {
+    const next = document.documentElement.lang === 'ko' ? 'en' : 'ko';
+    setLanguage(next);
+    try { localStorage.setItem('hss_prism_lang', next); } catch {}
+  });
+
+  buttons.forEach(button => {
+    if (!navigator.clipboard?.writeText) return;
+    button.hidden = false;
+    button.setAttribute('aria-live', 'polite');
+    let timer;
+    button.addEventListener('click', async () => {
+      const ko = document.documentElement.lang === 'ko';
+      const code = button.previousElementSibling;
+      try {
+        await navigator.clipboard.writeText(code.textContent);
+        button.textContent = ko ? '복사됨' : 'Copied';
+      } catch {
+        const range = document.createRange();
+        range.selectNodeContents(code);
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        button.textContent = ko ? '직접 복사' : 'Selected';
+      }
+      button.setAttribute('aria-label', button.textContent);
+      clearTimeout(timer);
+      timer = setTimeout(() => resetCopy(button), 2000);
+    });
+  });
 </script>
 </body>
 </html>

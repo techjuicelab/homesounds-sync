@@ -1,25 +1,23 @@
 #!/bin/bash
-#
-# HomeSounds Sync — 다른 Mac에서도 동일 환경을 재현하는 설치 스크립트.
-#
-# 하는 일:
-#   1) Homebrew 의존성 설치
-#   2) libinotify-kqueue 빌드 (user prefix, macOS 26 빌드 우회)
-#   3) OwnTone 29.2 다운로드 → HomePod transient 페어링 패치 → 빌드/설치
-#   4) owntone.conf 설정 (pipe 48000/16, autostart, start_buffer_ms)
-#   5) FIFO 생성
-#   6) HomeSounds Sync 앱 빌드 + .app 패키징
-#   7) OwnTone 로그인 자동시작(LaunchAgent) 등록
-#
-# 요구사항: Homebrew, Xcode Command Line Tools(swift, clang), macOS 15.0+ (Sequoia).
-#
+# Explicit installer. Use ./build.sh to package the app without installing it.
 set -euo pipefail
 
-OWNTONE_VER="29.2"
+BACKEND_ONLY=0
+case "$#" in
+  0) ;;
+  1) case "$1" in
+       --backend-only) BACKEND_ONLY=1 ;;
+       -h|--help) echo "Usage: ./setup.sh [--backend-only]"; exit 0 ;;
+       *) echo "Usage: ./setup.sh [--backend-only]" >&2; exit 2 ;;
+     esac ;;
+  *) echo "Usage: ./setup.sh [--backend-only]" >&2; exit 2 ;;
+esac
+
+OWNTONE_VER="29.4"
 LIBINOTIFY_VER="20240724"
 # Pinned source checksums (supply-chain integrity). If you bump a version above,
 # update the matching SHA256 (shasum -a 256 <file>).
-OWNTONE_SHA256="4d5693f7fb34ced35a7a0937acca244184b46aa4cd1dc623a3f5dbfc02b7e0cf"
+OWNTONE_SHA256="124f22ede1ab6c5ee256feb4b3a75443e1c15e447829632befe309db2a3bed8c"
 LIBINOTIFY_SHA256="5cc3fb7af407b17b7daa871cc98bb882716c4b5c296fadfb66bfe86c37cc599c"
 DATA="$HOME/owntone_data"
 PREFIX="$DATA/usr"
@@ -46,6 +44,7 @@ verify_sha256() {
 command -v brew >/dev/null || { echo "Homebrew가 필요합니다: https://brew.sh"; exit 1; }
 command -v swift >/dev/null || { echo "Xcode Command Line Tools가 필요합니다: xcode-select --install"; exit 1; }
 
+command -v python3 >/dev/null || { echo "Python 3가 필요합니다."; exit 1; }
 BREW="$(brew --prefix)"
 MACOSX_DEPLOYMENT_TARGET="$(sw_vers -productVersion)"
 export MACOSX_DEPLOYMENT_TARGET
@@ -54,113 +53,126 @@ say "1/7  Homebrew 의존성 설치 (ffmpeg 등 — 시간이 걸릴 수 있습�
 brew install pkg-config gettext libunistring confuse libplist libwebsockets \
   libevent libgcrypt json-c protobuf-c libsodium gnutls openssl@3 ffmpeg sqlite
 
-mkdir -p "$PREFIX" "$WORK" "$DATA/media" "$DATA/var/log" "$DATA/var/cache/owntone"
+original_umask="$(umask)"
+umask 077
+mkdir -p "$PREFIX" "$WORK" "$DATA/media" "$DATA/etc" "$DATA/var/log" "$DATA/var/cache/owntone"
+WORK="$(mktemp -d "$WORK/build.XXXXXX")"
+trap 'rm -rf "${WORK:?}"' EXIT
 
 say "2/7  libinotify-kqueue 빌드"
 cd "$WORK"
 curl -fsSL -o libinotify.tar.gz \
   "https://github.com/libinotify-kqueue/libinotify-kqueue/releases/download/${LIBINOTIFY_VER}/libinotify-${LIBINOTIFY_VER}.tar.gz"
 verify_sha256 libinotify.tar.gz "$LIBINOTIFY_SHA256"
-rm -rf "libinotify-${LIBINOTIFY_VER}"; tar xf libinotify.tar.gz
+tar xf libinotify.tar.gz
 cd "libinotify-${LIBINOTIFY_VER}"
 ./configure --prefix="$PREFIX" CFLAGS="-g -O2 -Wno-error" >/dev/null
-make >/dev/null && make install >/dev/null
+make >/dev/null
+make install >/dev/null
 
-say "3/7  OwnTone ${OWNTONE_VER} 다운로드 + HomePod 페어링 패치 + 빌드"
+say "3/7  OwnTone ${OWNTONE_VER} 다운로드 및 빌드"
 cd "$WORK"
 curl -fsSL -o "owntone.tar.xz" \
   "https://github.com/owntone/owntone-server/releases/download/${OWNTONE_VER}/owntone-${OWNTONE_VER}.tar.xz"
 verify_sha256 owntone.tar.xz "$OWNTONE_SHA256"
-rm -rf "owntone-${OWNTONE_VER}"; tar xf owntone.tar.xz
+tar xf owntone.tar.xz
 cd "owntone-${OWNTONE_VER}"
-# HomePod( "Everyone" 접근 )의 transient 페어링을 강제 — PIN 없이 자동 페어링.
-perl -0pi -e 's/if \(session->statusflags & AIRPLAY_FLAG_ONE_TIME_PAIRING_REQUIRED\)/if (0 \&\& (session->statusflags \& AIRPLAY_FLAG_ONE_TIME_PAIRING_REQUIRED))/' \
-  src/outputs/airplay.c
-# 패치가 실제로 적용됐는지 검증 — 소스 구조가 바뀌어 조용히 누락되는 일을 막는다.
-if ! grep -qF 'if (0 && (session->statusflags & AIRPLAY_FLAG_ONE_TIME_PAIRING_REQUIRED))' src/outputs/airplay.c; then
-  echo "❌ OwnTone HomePod 페어링 패치 적용 실패 (airplay.c 구조 변경 가능). 설치를 중단합니다."
-  exit 1
-fi
-echo "  ✓ HomePod 페어링 패치 적용 확인"
+python3 "$APP_SRC/tools/prepare_owntone.py" "$PWD" "$DATA/media"
 SQLITE="$(brew --prefix sqlite)"; OSSL="$(brew --prefix openssl@3)"; GTXT="$(brew --prefix gettext)"
 export CFLAGS="-I$BREW/include -I$SQLITE/include -I$OSSL/include -I$GTXT/include -I$PREFIX/include"
 export LDFLAGS="-L$BREW/lib -L$SQLITE/lib -L$OSSL/lib -L$GTXT/lib -L$PREFIX/lib"
 export PKG_CONFIG_PATH="$BREW/lib/pkgconfig:$SQLITE/lib/pkgconfig:$OSSL/lib/pkgconfig:$PREFIX/lib/pkgconfig"
-./configure --prefix="$PREFIX" --sysconfdir="$DATA/etc" --localstatedir="$DATA/var" >/dev/null
+./configure --prefix="$PREFIX" --sysconfdir="$DATA/etc" --localstatedir="$DATA/var" \
+  --without-avahi --disable-install_conf_file --disable-mpd --disable-spotify --disable-lastfm >/dev/null
 make -j"$(sysctl -n hw.ncpu)" >/dev/null
-make install >/dev/null
 
-say "4/7  owntone.conf 설정 (loopback 전용 — LAN 노출 차단)"
+say "4/7  설정 백업 및 OwnTone 설치"
 CONF="$DATA/etc/owntone.conf"
-sed -i '' "s/uid = \"owntone\"/uid = \"$USER\"/" "$CONF"
-sed -i '' "s|directories = { \"/srv/music\" }|directories = { \"$DATA/media\" }|" "$CONF"
-python3 - "$CONF" <<'PY'
+PLIST="$HOME/Library/LaunchAgents/${LABEL}.plist"
+DOMAIN="gui/$(id -u)"
+SERVICE="$DOMAIN/$LABEL"
+PIPE="$DATA/media/homesync.pipe"
+if [ -L "$CONF" ] || [ -L "$PLIST" ]; then
+  echo "심볼릭 링크로 연결된 설정 파일은 변경하지 않습니다." >&2
+  exit 1
+fi
+if [ -L "$PIPE" ] || { [ -e "$PIPE" ] && [ ! -p "$PIPE" ]; }; then
+  echo "기존 항목을 덮어쓸 수 없습니다 — $PIPE" >&2
+  exit 1
+fi
+if [ -e "$CONF" ] || [ -e "$PLIST" ]; then
+  BACKUP="$(mktemp -d "$DATA/backup.XXXXXX")"
+  if [ -e "$CONF" ]; then cp -p "$CONF" "$BACKUP/"; fi
+  if [ -e "$PLIST" ]; then cp -p "$PLIST" "$BACKUP/"; fi
+  echo "기존 설정 백업 — $BACKUP"
+fi
+if launchctl print "$SERVICE" >/dev/null 2>&1; then
+  launchctl bootout "$SERVICE"
+fi
+make install >/dev/null
+install -m 600 homesounds.conf "$CONF"
+cmp homesounds.conf "$CONF"
+
+say "5/7  48 kHz 스테레오 전송 경로 준비"
+if [ ! -p "$PIPE" ]; then mkfifo -m 600 "$PIPE"; fi
+chmod 600 "$PIPE"
+
+say "6/7  OwnTone 로그인 자동 실행 등록"
+mkdir -p "$HOME/Library/LaunchAgents"
+python3 - "$WORK/agent.plist" "$LABEL" "$DATA" "$BREW" "$CONF" <<'PY'
+import plistlib
 import sys
-p = sys.argv[1]; s = open(p).read()
-s = s.replace("#\tpipe_autostart = true",
-              "\tpipe_autostart = true\n\tpipe_sample_rate = 48000\n\tpipe_bits_per_sample = 16", 1)
-s = s.replace("#\tstart_buffer_ms = 2250", "\tstart_buffer_ms = 500", 1)
-# 보안: OwnTone 웹/API를 이 Mac에서만 접근 가능하게 한다.
-#  - bind_address 를 IPv4 루프백으로 → 다른 기기에서 :3689 에 접속 불가
-#  - trusted_networks 를 localhost 로 → 관리/API 신뢰 범위를 로컬로 한정
-s = s.replace('#\tbind_address = "::"', '\tbind_address = "127.0.0.1"', 1)
-s = s.replace('#\ttrusted_networks = { "lan" }', '\ttrusted_networks = { "localhost" }', 1)
-open(p, "w").write(s)
-print("  pipe/버퍼 + loopback 바인딩(보안) 설정 적용됨")
+
+path, label, data, brew, conf = sys.argv[1:]
+with open(path, 'wb') as out:
+    plistlib.dump({
+        'Label': label,
+        'ProgramArguments': [data + '/usr/sbin/owntone', '-f', '-c', conf,
+                             '--mdns-no-rsp', '--mdns-no-daap', '--mdns-no-cname', '--mdns-no-web'],
+        'EnvironmentVariables': {'DYLD_FALLBACK_LIBRARY_PATH': data + '/usr/lib:' + brew + '/lib'},
+        'RunAtLoad': True, 'KeepAlive': True,
+        'StandardOutPath': data + '/var/log/owntone.out.log',
+        'StandardErrorPath': data + '/var/log/owntone.err.log',
+    }, out)
 PY
-# 바인딩 적용 검증
-if ! grep -qF 'bind_address = "127.0.0.1"' "$CONF" || ! grep -qF 'trusted_networks = { "localhost" }' "$CONF"; then
-  echo "⚠️  owntone.conf 보안 설정 자동 적용에 실패했습니다. 수동 확인 필요: $CONF"
+plutil -lint "$WORK/agent.plist"
+install -m 600 "$WORK/agent.plist" "$PLIST"
+if ! launchctl bootstrap "$DOMAIN" "$PLIST"; then
+  echo "OwnTone 등록 실패 — $PLIST" >&2
+  exit 1
 fi
 
-say "5/7  FIFO 생성"
-rm -f "$DATA/media/homesync.pipe"; mkfifo "$DATA/media/homesync.pipe"
-echo "  $DATA/media/homesync.pipe"
+# A successful bootstrap only means launchd accepted the job. Confirm that
+# this exact process has started its loopback API and answers our requests.
+ready=0
+for ((attempt=0; attempt<25; attempt++)); do
+  sleep 1
+  pid="$(launchctl print "$SERVICE" | awk '/^[[:space:]]*pid = [0-9]+$/ && !pid {pid=$3} END {print pid}')" || continue
+  [ -n "$pid" ] || continue
+  listeners="$(lsof -nP -a -p "$pid" -iTCP -sTCP:LISTEN -Fn | grep '^n')" || continue
+  if grep -Evq '^n127\.0\.0\.1:(3688|3689)$' <<<"$listeners"; then
+    echo "예상하지 못한 수신 주소가 있어 OwnTone을 중지합니다." >&2
+    break
+  fi
+  grep -Fxq 'n127.0.0.1:3689' <<<"$listeners" || continue
+  if curl --noproxy '*' --max-time 2 -fsS http://127.0.0.1:3689/api/outputs 2>/dev/null |
+    python3 -c 'import json,sys; sys.exit(0 if isinstance(json.load(sys.stdin).get("outputs"),list) else 1)' 2>/dev/null; then
+    ready=1
+    break
+  fi
+done
+if [ "$ready" != 1 ]; then
+  launchctl bootout "$SERVICE" || echo "자동 실행 중지 실패 — $SERVICE" >&2
+  echo "OwnTone 연결 확인 실패 — $DATA/var/log/owntone.err.log" >&2
+  exit 1
+fi
 
-say "6/7  HomeSounds Sync 앱 빌드 + 패키징"
-cd "$APP_SRC"; ./build.sh
-
-say "7/7  OwnTone 로그인 자동시작 등록 (LaunchAgent)"
-PLIST="$HOME/Library/LaunchAgents/${LABEL}.plist"
-mkdir -p "$HOME/Library/LaunchAgents"
-cat > "$PLIST" <<PLISTEOF
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-  <key>Label</key><string>${LABEL}</string>
-  <key>ProgramArguments</key>
-  <array>
-    <string>${PREFIX}/sbin/owntone</string>
-    <string>-f</string>
-  </array>
-  <key>EnvironmentVariables</key>
-  <dict>
-    <key>DYLD_FALLBACK_LIBRARY_PATH</key>
-    <string>${PREFIX}/lib:${BREW}/lib</string>
-  </dict>
-  <key>RunAtLoad</key><true/>
-  <key>KeepAlive</key><true/>
-  <key>StandardOutPath</key><string>${DATA}/var/log/owntone.out.log</string>
-  <key>StandardErrorPath</key><string>${DATA}/var/log/owntone.err.log</string>
-</dict>
-</plist>
-PLISTEOF
-launchctl bootout "gui/$(id -u)/${LABEL}" 2>/dev/null || true
-launchctl bootstrap "gui/$(id -u)" "$PLIST" 2>/dev/null || launchctl load "$PLIST" 2>/dev/null || true
-echo "  OwnTone가 로그인 시 자동 실행됩니다 (지금도 시작됨)."
-
-cat <<DONE
-
-✅ 설치 완료.
-
-다음 한 번만 해주세요:
-  1) 브라우저로 http://localhost:3689 → 우측 스피커 아이콘 → 본인 HomePod 선택
-     (페어링은 자동. HomePod의 '스피커 및 TV 액세스'가 "모든 사람/같은 네트워크"여야 함)
-  2) HomeSounds Sync.app 실행 → '출력 스피커'에서 로컬 스피커 선택 → 켜기
-     (처음 켤 때 '시스템 오디오 녹음' 권한 허용)
-  3) Apple Music 출력 = Computer (HomePod 아님!) 로 두고 재생
-  4) 앱의 '지연'을 조절해 두 스피커 싱크 맞추기 (보통 1.5~2초 부근)
-
-제거: launchctl bootout gui/\$(id -u)/${LABEL}; rm -f "$PLIST"; rm -rf "$DATA"
-DONE
+if [ "$BACKEND_ONLY" = 0 ]; then
+  umask "$original_umask"
+  say "7/7  HomeSounds Sync 빌드 및 설치"
+  "$APP_SRC/build.sh" --install
+else
+  say "7/7  OwnTone 준비 완료. 앱은 변경하지 않았습니다."
+fi
+echo "Apple Music에서는 이 Mac만 선택하고 HomeSounds Sync에서 스피커를 선택하세요."
+echo "추가 인증이 필요한 경우 http://127.0.0.1:3689 에서 기기를 확인하세요."

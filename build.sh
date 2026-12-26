@@ -3,6 +3,17 @@ set -euo pipefail
 
 cd "$(dirname "$0")"
 
+INSTALL=0
+case "$#" in
+  0) ;;
+  1) case "$1" in
+       --install) INSTALL=1 ;;
+       --help|-h) echo "Usage: ./build.sh [--install]"; exit 0 ;;
+       *) echo "Usage: ./build.sh [--install]" >&2; exit 2 ;;
+     esac ;;
+  *) echo "Usage: ./build.sh [--install]" >&2; exit 2 ;;
+esac
+
 APP="HomeSoundsSync.app"
 BIN="HomeSoundsSync"
 
@@ -40,6 +51,8 @@ sparkle_fetch() {
     return 0
   fi
 
+  # Offline builds only use a framework explicitly supplied by the caller.
+  [ "${HSS_OFFLINE:-0}" != 1 ] || return 1
   mkdir -p "$(dirname "$SPARKLE_TARBALL")"
   if [ ! -f "$SPARKLE_TARBALL" ]; then
     curl -fsSL -o "$SPARKLE_TARBALL" \
@@ -117,30 +130,19 @@ if [ -n "$SPARKLE_FRAMEWORKS" ]; then
   sparkle_cleanup
 fi
 
-# 코드 서명 identity. 배포 빌드는 CODESIGN_IDENTITY 로 릴리스 인증서를 주입한다
-# (RELEASE.md). 없으면 로컬 서명 인증서를 쓰고, 그것도 없으면 ad-hoc 으로 떨어진다.
-# 명시된 인증서는 키체인 조회로 거르지 않는다 — 이름이든 해시든 그대로 codesign
-# 에 넘겨서, 없으면 요란하게 실패하게 둔다. 조용히 ad-hoc 으로 떨어지면 서명되지
-# 않은 빌드가 릴리스로 나가버린다.
-SIGN_IDENTITY="${CODESIGN_IDENTITY:-}"
-if [ -n "$SIGN_IDENTITY" ]; then
-  echo "▶ 코드 서명: $SIGN_IDENTITY (배포 인증서)"
-elif security find-identity -v -p codesigning 2>/dev/null | grep -Fq '"TechJuice Local Code Signing"'; then
-  SIGN_IDENTITY="TechJuice Local Code Signing"
-  echo "▶ 코드 서명: $SIGN_IDENTITY (업데이트 후에도 권한 유지)"
-else
-  SIGN_IDENTITY=-
-  echo "▶ 코드 서명: ad-hoc (업데이트 후 권한 재승인이 필요할 수 있음)"
-fi
-
-# Hardened Runtime 과 보안 타임스탬프는 notarization 의 전제 조건이므로 Developer
-# ID 서명일 때만 켠다(RELEASE.md 의 notarytool/stapler 절차가 여기에 기댄다).
-# 로컬 자체 서명이나 ad-hoc 에는 팀 ID 가 없어서, Hardened Runtime 이 딸려오는
-# 라이브러리 검증이 임베드한 Sparkle 을 로드 시점에 거부할 수 있다.
+# Local packages are ad hoc by default. Only use a keychain identity when
+# the caller has explicitly selected one. Developer ID needs Hardened Runtime
+# and Apple Events permission for the optional Music route check.
+SIGN_IDENTITY="${CODESIGN_IDENTITY:--}"
 CODESIGN_OPTS=(--timestamp=none)
+APP_OPTS=()
 case "$SIGN_IDENTITY" in
-  "Developer ID Application"*) CODESIGN_OPTS=(--options runtime --timestamp) ;;
+  "Developer ID Application"*)
+    CODESIGN_OPTS=(--options runtime --timestamp)
+    ENTITLEMENTS="${ENTITLEMENTS:-Release.entitlements}"
+    ;;
 esac
+if [ -n "${ENTITLEMENTS:-}" ]; then APP_OPTS=(--entitlements "$ENTITLEMENTS"); fi
 
 # 안쪽부터 서명한다. codesign 은 중첩 번들을 바깥 서명에 봉인하므로, Sparkle 의
 # 업데이터 앱·헬퍼·XPC 서비스가 앱보다 먼저 우리 서명을 달고 있어야 한다.
@@ -158,39 +160,38 @@ if [ -d "$APP/Contents/Frameworks/Sparkle.framework" ]; then
     "$APP/Contents/Frameworks/Sparkle.framework/Versions/B"
 fi
 codesign --force --sign "$SIGN_IDENTITY" "${CODESIGN_OPTS[@]}" \
-  ${ENTITLEMENTS:+--entitlements "$ENTITLEMENTS"} "$APP"
+  ${APP_OPTS[@]+"${APP_OPTS[@]}"} "$APP"
+codesign --verify --strict --deep "$APP"
 
-# /Applications 에 설치하고 LaunchServices 에 등록한다. 관리자 계정이면 sudo 가
-# 필요 없고, 잠긴 관리형 Mac 은 ~/Applications 로 물러난다. 위치 지정:
-#   HOMESOUNDS_INSTALL_DIR=~/Applications ./build.sh
+echo "패키지 생성 완료 — $PWD/$APP"
+if [ "$INSTALL" -eq 0 ]; then exit 0; fi
+
+# Installation is opt-in. Stage and verify the new bundle before touching
+# the selected destination. Other installed copies are never removed.
 INSTALL_DIR="${HOMESOUNDS_INSTALL_DIR:-}"
 if [ -z "$INSTALL_DIR" ]; then
-  if [ -w /Applications ]; then
-    INSTALL_DIR=/Applications
-  else
-    INSTALL_DIR="$HOME/Applications"
-  fi
+  if [ -w /Applications ]; then INSTALL_DIR=/Applications; else INSTALL_DIR="$HOME/Applications"; fi
 fi
-INSTALL_DIR="${INSTALL_DIR%/}"
-INSTALLED="$INSTALL_DIR/$APP"
-
 mkdir -p "$INSTALL_DIR"
-rm -rf "$INSTALLED"
-ditto "$APP" "$INSTALLED"
+INSTALL_DIR="$(cd "$INSTALL_DIR" && pwd -P)"
+INSTALLED="$INSTALL_DIR/$APP"
+if [ "$INSTALL_DIR" = "$(pwd -P)" ] || [ -L "$INSTALLED" ]; then
+  echo "잘못된 설치 위치 — $INSTALLED" >&2
+  exit 1
+fi
+if [ -e "$INSTALLED" ] && [ "$(plutil -extract CFBundleIdentifier raw "$INSTALLED/Contents/Info.plist")" != "com.techjuice.homesoundssync" ]; then
+  echo "대상 앱의 번들 식별자가 다릅니다 — $INSTALLED" >&2
+  exit 1
+fi
+STAGE="$(mktemp -d "$INSTALL_DIR/.homesounds-XXXXXX")"
+ditto "$APP" "$STAGE/$APP"
+codesign --verify --strict --deep "$STAGE/$APP"
+if [ -e "$INSTALLED" ]; then mv "$INSTALLED" "$STAGE/previous.app"; fi
+if ! mv "$STAGE/$APP" "$INSTALLED"; then
+  if [ -e "$STAGE/previous.app" ]; then mv "$STAGE/previous.app" "$INSTALLED"; fi
+  exit 1
+fi
+rm -rf "${STAGE:?}"
 LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
-[ -x "$LSREGISTER" ] && "$LSREGISTER" -f "$INSTALLED" || true
-
-# 같은 번들 ID 의 사본이 두 곳에 있으면 open -a 와 TCC 신원이 모호해진다.
-# 빌드 트리 사본과 다른 Applications 위치의 이전 설치본을 정리한다.
-[ -x "$LSREGISTER" ] && "$LSREGISTER" -f -u "$PWD/$APP" || true
-rm -rf "$APP"
-for other in /Applications "$HOME/Applications"; do
-  [ "$other" = "$INSTALL_DIR" ] && continue
-  [ -e "$other/$APP" ] || continue
-  [ -x "$LSREGISTER" ] && "$LSREGISTER" -f -u "$other/$APP" || true
-  rm -rf "${other:?}/$APP"
-  echo "   정리: 이전 설치본 제거 — $other/$APP"
-done
-
-echo "✅ 완료: $INSTALLED   (실행: open -a HomeSoundsSync)"
-echo "   업데이트 피드: Info.plist 의 SUFeedURL (appcast.xml). 배포는 RELEASE.md 참고."
+if [ -x "$LSREGISTER" ]; then "$LSREGISTER" -f "$INSTALLED"; fi
+echo "설치 완료 — $INSTALLED"

@@ -17,13 +17,11 @@ jobs:
       - name: Build (release)
         run: swift build -c release
 
-      - name: Ring buffer test (incl. multi-reader)
-        run: |
-          mkdir -p /tmp/rt
-          cp Tests/ringtest.swift /tmp/rt/main.swift
-          cp Sources/HomeSoundsSync/RingBuffer.swift /tmp/rt/RingBuffer.swift
-          swiftc -O /tmp/rt/main.swift /tmp/rt/RingBuffer.swift -o /tmp/ringtest
-          /tmp/ringtest
+      - name: Run offline regression suite
+        run: bash Tests/run.sh
+
+      - name: Package locally without installing
+        run: HSS_OFFLINE=1 CODESIGN_IDENTITY=- ./build.sh
 
       - name: Whitespace / conflict check
         run: git diff --check HEAD
@@ -35,4 +33,4 @@ jobs:
       - name: Install shellcheck
         run: sudo apt-get update && sudo apt-get install -y shellcheck
       - name: Lint shell scripts
-        run: shellcheck setup.sh build.sh makeicon.sh make-dmg.sh
+        run: shellcheck setup.sh build.sh makeicon.sh make-dmg.sh Tests/packaging.sh
